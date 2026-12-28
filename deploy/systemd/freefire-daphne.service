@@ -2,7 +2,7 @@
 # Install: copy to /etc/systemd/system/, then:
 #   sudo systemctl daemon-reload && sudo systemctl enable --now freefire-daphne
 [Unit]
-Description=Free Fire SMS Gateway (Daphne ASGI)
+Description=Free Fire Redeem (Daphne ASGI)
 After=network.target postgresql.service redis-server.service
 
 [Service]

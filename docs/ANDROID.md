@@ -43,7 +43,7 @@ work without code changes.
 
 Android aggressively kills background apps. On the forwarding phone:
 
-- **Disable battery optimization** for SMS Gateway (Settings → Apps → SMS Gateway →
+- **Disable battery optimization** for Free Fire Redeem (Settings → Apps → Free Fire Redeem →
   Battery → *Unrestricted*). On Xiaomi/Oppo/Vivo/Samsung also enable *Autostart* and
   lock the app in recents.
 - Keep the phone on Wi-Fi or data. SMS that arrive offline are **queued** and sent

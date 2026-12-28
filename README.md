@@ -1,4 +1,4 @@
-# SMS Gateway — Android ⇄ Django SMS automation for shop2game top-ups
+# Free Fire Redeem — Android ⇄ Django SMS automation for shop2game top-ups
 
 A dynamic, **two-way** system for **Free Fire / shop2game (Garena)** carrier-billing top-ups:
 

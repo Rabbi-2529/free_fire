@@ -1,11 +1,11 @@
 {% extends "dashboard/base.html" %}
-{% block title %}Pair device · SMS Gateway{% endblock %}
+{% block title %}Pair device · Free Fire Redeem{% endblock %}
 {% block content %}
 <h3 class="mb-3">Pair “{{ device.name }}”</h3>
 <div class="row g-4">
   <div class="col-md-5">
     <div class="card stat-card"><div class="card-body text-center">
-      <p class="text-muted">Open the <strong>SMS Gateway</strong> app on the phone and either scan this QR or type the code.</p>
+      <p class="text-muted">Open the <strong>Free Fire Redeem</strong> app on the phone and either scan this QR or type the code.</p>
       <img src="{% url 'dashboard:device_pair_qr' device.device_id %}" alt="pairing QR" class="img-fluid mb-3" style="max-width:240px;">
       <div class="display-6 fw-bold text-primary" style="letter-spacing:4px;">{{ device.pairing_code }}</div>
       <div class="small text-muted mb-3">Expires in 15 minutes.</div>
