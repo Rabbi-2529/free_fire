@@ -20,6 +20,7 @@ urlpatterns = [
     path("devices/<uuid:device_id>/regen/", views.device_regen_code, name="device_regen_code"),
     path("devices/<uuid:device_id>/rotate/", views.device_rotate_keys, name="device_rotate_keys"),
     path("devices/<uuid:device_id>/toggle/", views.device_toggle, name="device_toggle"),
+    path("devices/<uuid:device_id>/autoreply/", views.device_toggle_autoreply, name="device_toggle_autoreply"),
     path("devices/<uuid:device_id>/delete/", views.device_delete, name="device_delete"),
 
     # Messages
@@ -27,9 +28,15 @@ urlpatterns = [
     path("messages/data/", views.message_data, name="message_data"),
     path("messages/<int:pk>/read/", views.message_mark_read, name="message_mark_read"),
 
-    # Parse rules
+    # Rules
     path("rules/", views.rule_list, name="rule_list"),
     path("rules/new/", views.rule_edit, name="rule_create"),
     path("rules/<int:pk>/edit/", views.rule_edit, name="rule_edit"),
     path("rules/<int:pk>/delete/", views.rule_delete, name="rule_delete"),
+
+    # Auto-reply rules
+    path("reply-rules/", views.reply_rule_list, name="reply_rule_list"),
+    path("reply-rules/new/", views.reply_rule_edit, name="reply_rule_create"),
+    path("reply-rules/<int:pk>/edit/", views.reply_rule_edit, name="reply_rule_edit"),
+    path("reply-rules/<int:pk>/delete/", views.reply_rule_delete, name="reply_rule_delete"),
 ]

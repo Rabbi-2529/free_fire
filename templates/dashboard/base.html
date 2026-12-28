@@ -30,10 +30,12 @@
       {% url 'dashboard:device_list' as u_dev %}
       {% url 'dashboard:message_list' as u_msg %}
       {% url 'dashboard:rule_list' as u_rule %}
+      {% url 'dashboard:reply_rule_list' as u_reply %}
       <a href="{{ u_home }}" class="{% if request.path == u_home %}active{% endif %}"><i class="bi bi-speedometer2"></i> Dashboard</a>
       <a href="{{ u_msg }}" class="{% if request.path == u_msg %}active{% endif %}"><i class="bi bi-chat-dots"></i> Messages</a>
       <a href="{{ u_dev }}" class="{% if request.path == u_dev %}active{% endif %}"><i class="bi bi-phone"></i> Devices</a>
       <a href="{{ u_rule }}" class="{% if request.path == u_rule %}active{% endif %}"><i class="bi bi-funnel"></i> Parse rules</a>
+      <a href="{{ u_reply }}" class="{% if request.path == u_reply %}active{% endif %}"><i class="bi bi-reply-all"></i> Auto-reply</a>
       <hr class="text-secondary">
       <form method="post" action="{% url 'dashboard:logout' %}" class="px-2">{% csrf_token %}
         <button class="btn btn-sm btn-outline-light w-100"><i class="bi bi-box-arrow-right"></i> Logout</button>

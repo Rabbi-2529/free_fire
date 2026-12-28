@@ -13,6 +13,7 @@ def broadcast_message(message):
         return
     payload = {
         "id": message.id,
+        "direction": message.direction,
         "device": message.device.name,
         "device_id": str(message.device.device_id),
         "sender": message.sender,

@@ -31,10 +31,17 @@ class ForwardWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ct
         }
 
         val api = ApiClient(ctx)
-        val acceptedIds = api.forward(pending)
-        return if (acceptedIds != null) {
-            dao.markSent(acceptedIds)
+        val result = api.forward(pending)
+        return if (result != null) {
+            dao.markSent(result.acceptedIds)
             dao.purgeSent()
+
+            // Server-approved auto-replies (e.g. send "FF100" to 4003).
+            for (r in result.replies) {
+                val ok = SmsSender.send(ctx, r.to, r.text, r.simSlot)
+                api.recordSentReply(r.to, r.text, r.inReplyTo, if (ok) "sent" else "failed")
+            }
+
             // More may have arrived while sending.
             if (dao.pendingCount() > 0) Result.retry() else Result.success()
         } else {

@@ -1,0 +1,51 @@
+{% extends "dashboard/base.html" %}
+{% block title %}{% if rule %}Edit{% else %}Add{% endif %} auto-reply rule · SMS Gateway{% endblock %}
+{% block content %}
+<h3 class="mb-3">{% if rule %}Edit{% else %}Add{% endif %} auto-reply rule</h3>
+<div class="card stat-card" style="max-width:680px;"><div class="card-body">
+<form method="post">
+  {% csrf_token %}
+  <div class="mb-3"><label class="form-label">Label</label>
+    <input name="label" class="form-control" value="{{ rule.label|default:'' }}" required></div>
+
+  <div class="mb-3"><label class="form-label">Sender contains <span class="text-muted">(blank = any)</span></label>
+    <input name="sender_contains" class="form-control" value="{{ rule.sender_contains|default:'' }}" placeholder="4003"></div>
+
+  <div class="mb-3"><label class="form-label">Trigger regex <span class="text-muted">(body must match; capture the keyword)</span></label>
+    <input name="trigger_regex" class="form-control" value="{{ rule.trigger_regex|default:'' }}" placeholder="envoyant\s+([A-Za-z0-9]+)" required></div>
+
+  <div class="row mb-3">
+    <div class="col"><label class="form-label">Reply mode</label>
+      <select name="reply_mode" class="form-select">
+        <option value="capture" {% if rule.reply_mode == "capture" or not rule %}selected{% endif %}>Captured from message</option>
+        <option value="fixed" {% if rule.reply_mode == "fixed" %}selected{% endif %}>Fixed text</option>
+      </select></div>
+    <div class="col"><label class="form-label">Capture group #</label>
+      <input name="capture_group" type="number" class="form-control" value="{{ rule.capture_group|default:1 }}"></div>
+  </div>
+  <div class="mb-3"><label class="form-label">Fixed reply text <span class="text-muted">(only for fixed mode)</span></label>
+    <input name="reply_text" class="form-control" value="{{ rule.reply_text|default:'' }}" placeholder="FF100"></div>
+
+  <div class="row mb-3">
+    <div class="col"><label class="form-label">Reply to</label>
+      <select name="target_mode" class="form-select">
+        <option value="sender" {% if rule.target_mode == "sender" or not rule %}selected{% endif %}>The SMS sender</option>
+        <option value="number" {% if rule.target_mode == "number" %}selected{% endif %}>A fixed number</option>
+      </select></div>
+    <div class="col"><label class="form-label">Fixed number</label>
+      <input name="target_number" class="form-control" value="{{ rule.target_number|default:'' }}" placeholder="4003"></div>
+  </div>
+
+  <div class="row mb-3">
+    <div class="col"><label class="form-label">Priority</label>
+      <input name="priority" type="number" class="form-control" value="{{ rule.priority|default:100 }}"></div>
+    <div class="col d-flex align-items-end"><div class="form-check">
+      <input class="form-check-input" type="checkbox" name="is_active" id="ia" {% if rule.is_active or not rule %}checked{% endif %}>
+      <label class="form-check-label" for="ia">Active</label></div></div>
+  </div>
+
+  <button class="btn btn-primary">Save</button>
+  <a href="{% url 'dashboard:reply_rule_list' %}" class="btn btn-link">Cancel</a>
+</form>
+</div></div>
+{% endblock %}

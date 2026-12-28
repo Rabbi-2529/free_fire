@@ -40,6 +40,46 @@ class SenderRule(models.Model):
         return f"{self.label} ({self.sender_contains or 'any'})"
 
 
+class ReplyRule(models.Model):
+    """
+    Decides whether (and how) to auto-reply to an incoming SMS.
+
+    For the Ooredoo/shop2game flow the confirmation keyword is inside the
+    message itself ("...répondez ... en envoyant FF100"), so the default rule
+    captures it with a regex and sends it straight back to the sender.
+    """
+    REPLY_MODES = [("capture", "Captured from message"), ("fixed", "Fixed text")]
+    TARGET_MODES = [("sender", "Reply to sender"), ("number", "Fixed number")]
+
+    owner = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="reply_rules",
+        null=True, blank=True,
+    )
+    label = models.CharField(max_length=80)
+    sender_contains = models.CharField(
+        max_length=120, blank=True, help_text="Match the SMS sender, e.g. 4003 (blank = any)"
+    )
+    trigger_regex = models.CharField(
+        max_length=200,
+        help_text=r"Body must match this. Capture the keyword, e.g. envoyant\s+([A-Za-z0-9]+)",
+    )
+    reply_mode = models.CharField(max_length=10, choices=REPLY_MODES, default="capture")
+    capture_group = models.IntegerField(default=1, help_text="Which group of trigger_regex is the reply")
+    reply_text = models.CharField(max_length=160, blank=True, help_text="Used when reply_mode = fixed")
+    target_mode = models.CharField(max_length=10, choices=TARGET_MODES, default="sender")
+    target_number = models.CharField(max_length=32, blank=True, help_text="Used when target_mode = number")
+
+    priority = models.IntegerField(default=100)
+    is_active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["priority", "id"]
+
+    def __str__(self):
+        return f"{self.label} ({self.sender_contains or 'any'})"
+
+
 class Message(models.Model):
     CATEGORY_CHOICES = [
         ("otp", "OTP code"),
@@ -47,8 +87,10 @@ class Message(models.Model):
         ("both", "OTP + link"),
         ("other", "Other"),
     ]
+    DIRECTION_CHOICES = [("in", "Received"), ("out", "Sent reply")]
 
     device = models.ForeignKey(Device, on_delete=models.CASCADE, related_name="messages")
+    direction = models.CharField(max_length=3, choices=DIRECTION_CHOICES, default="in", db_index=True)
     client_msg_id = models.CharField(max_length=64, blank=True)
     content_hash = models.CharField(max_length=64, db_index=True)
 

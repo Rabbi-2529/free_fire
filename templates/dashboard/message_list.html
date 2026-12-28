@@ -38,7 +38,12 @@ const table = $('#tbl').DataTable({
   columns: [
     { data: "received_at" },
     { data: "device" },
-    { data: "sender" },
+    { data: null, render: r => {
+        const arrow = r.direction === "out"
+          ? '<span class="badge bg-dark" title="Sent reply">↗ sent</span> '
+          : '<span class="badge bg-light text-dark" title="Received">↙ in</span> ';
+        return arrow + esc(r.sender);
+      } },
     { data: "category", render: c => `<span class="badge ${badge[c]||'badge-other'}">${c}</span>` },
     { data: "otp", render: o => o ? `<code class="otp">${esc(o)}</code>` : "" },
     { data: null, orderable:false, render: r => {

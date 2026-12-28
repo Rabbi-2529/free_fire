@@ -3,6 +3,10 @@
 
     <uses-permission android:name="android.permission.RECEIVE_SMS" />
     <uses-permission android:name="android.permission.READ_SMS" />
+    <!-- Needed to auto-send the confirmation reply (e.g. FF100 to 4003) -->
+    <uses-permission android:name="android.permission.SEND_SMS" />
+    <!-- Optional: pick the correct SIM on dual-SIM phones -->
+    <uses-permission android:name="android.permission.READ_PHONE_STATE" />
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />

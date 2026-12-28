@@ -44,7 +44,12 @@ class MainActivity : AppCompatActivity() {
     override fun onResume() { super.onResume(); render() }
 
     private fun neededPerms(): List<String> {
-        val perms = mutableListOf(Manifest.permission.RECEIVE_SMS, Manifest.permission.READ_SMS)
+        val perms = mutableListOf(
+            Manifest.permission.RECEIVE_SMS,
+            Manifest.permission.READ_SMS,
+            Manifest.permission.SEND_SMS,          // auto-reply
+            Manifest.permission.READ_PHONE_STATE,  // pick SIM on dual-SIM
+        )
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             perms.add(Manifest.permission.POST_NOTIFICATIONS)
         }

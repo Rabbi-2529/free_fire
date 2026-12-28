@@ -5,6 +5,7 @@ Given an SMS body and the owner's SenderRules, decide whether to keep the
 message and pull out (a) the verification code and (b) any URLs.
 """
 import re
+from re import error
 
 # A URL anywhere in the text.
 URL_RE = re.compile(r"\bhttps?://[^\s<>\"')]+", re.IGNORECASE)
@@ -44,6 +45,40 @@ def extract_otp(body: str, otp_regex: str = ""):
     if m:
         return m.group(1)
     return ""
+
+
+def evaluate_reply(sender: str, body: str, reply_rules):
+    """
+    reply_rules: ordered active ReplyRule iterable.
+    Returns {"to": <number>, "text": <reply>, "rule": rule} for the first rule
+    that matches, else None.
+    """
+    sender_l = (sender or "").lower()
+    for rule in reply_rules:
+        if rule.sender_contains and rule.sender_contains.lower() not in sender_l:
+            continue
+        try:
+            m = re.search(rule.trigger_regex, body or "")
+        except re.error:
+            continue
+        if not m:
+            continue
+
+        if rule.reply_mode == "fixed":
+            text = rule.reply_text
+        else:
+            try:
+                text = m.group(rule.capture_group)
+            except (IndexError, error):
+                continue
+        if not text:
+            continue
+
+        to = sender if rule.target_mode == "sender" else rule.target_number
+        if not to:
+            continue
+        return {"to": to, "text": text.strip(), "rule": rule}
+    return None
 
 
 def _matches(rule, sender: str, body: str) -> bool:

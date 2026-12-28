@@ -57,9 +57,12 @@ class ApiClient(private val ctx: Context) {
         }
     }
 
-    /** POST a batch of queued SMS. Returns the ids the server accepted (stored or duplicate). */
-    fun forward(items: List<QueuedSms>): List<Long>? {
-        if (items.isEmpty()) return emptyList()
+    data class ReplyCmd(val to: String, val text: String, val simSlot: Int, val inReplyTo: String)
+    data class ForwardResult(val acceptedIds: List<Long>, val replies: List<ReplyCmd>)
+
+    /** POST a batch of queued SMS. Returns accepted ids + any auto-reply commands. */
+    fun forward(items: List<QueuedSms>): ForwardResult? {
+        if (items.isEmpty()) return ForwardResult(emptyList(), emptyList())
         val arr = JSONArray()
         items.forEach {
             arr.put(
@@ -72,7 +75,32 @@ class ApiClient(private val ctx: Context) {
             )
         }
         val raw = JSONObject().put("messages", arr).toString().toByteArray(Charsets.UTF_8)
-        return signedPost("/api/sms/", raw)?.let { items.map { q -> q.id } }
+        val resp = signedPost("/api/sms/", raw) ?: return null
+        val replies = mutableListOf<ReplyCmd>()
+        runCatching {
+            val rs = JSONObject(resp).optJSONArray("replies") ?: JSONArray()
+            for (i in 0 until rs.length()) {
+                val r = rs.getJSONObject(i)
+                replies.add(
+                    ReplyCmd(
+                        to = r.getString("to"),
+                        text = r.getString("text"),
+                        simSlot = r.optInt("sim_slot", 0),
+                        inReplyTo = r.optString("in_reply_to", "")
+                    )
+                )
+            }
+        }
+        return ForwardResult(items.map { it.id }, replies)
+    }
+
+    /** Log that we sent an auto-reply, so it shows in the dashboard. */
+    fun recordSentReply(to: String, text: String, inReplyTo: String, status: String): Boolean {
+        val raw = JSONObject()
+            .put("to", to).put("text", text)
+            .put("in_reply_to", inReplyTo).put("status", status)
+            .toString().toByteArray(Charsets.UTF_8)
+        return signedPost("/api/sms/sent/", raw) != null
     }
 
     fun ping(): Boolean = signedPost("/api/ping/", "{}".toByteArray()) != null

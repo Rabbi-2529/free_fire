@@ -10,7 +10,7 @@ from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from devices.models import Device
-from messaging.models import Message, SenderRule
+from messaging.models import Message, ReplyRule, SenderRule
 
 
 def _owned_device(request, device_id):
@@ -114,6 +114,15 @@ def device_toggle(request, device_id):
 
 @login_required
 @require_POST
+def device_toggle_autoreply(request, device_id):
+    device = _owned_device(request, device_id)
+    device.auto_reply_enabled = not device.auto_reply_enabled
+    device.save(update_fields=["auto_reply_enabled"])
+    return redirect("dashboard:device_detail", device_id=device.device_id)
+
+
+@login_required
+@require_POST
 def device_delete(request, device_id):
     device = _owned_device(request, device_id)
     device.delete()
@@ -132,6 +141,7 @@ def message_data(request):
     """Server-side DataTables endpoint."""
     qs = Message.objects.filter(device__owner=request.user).select_related("device")
 
+    # Filters
     device_id = request.GET.get("device")
     if device_id:
         qs = qs.filter(device__device_id=device_id)
@@ -173,6 +183,7 @@ def message_data(request):
         rows.append(
             {
                 "id": m.id,
+                "direction": m.direction,
                 "received_at": timezone.localtime(m.received_at).strftime("%Y-%m-%d %H:%M"),
                 "device": m.device.name,
                 "sender": m.sender,
@@ -203,7 +214,7 @@ def message_mark_read(request, pk):
     return JsonResponse({"ok": True})
 
 
-# ---------------- Parse rules ----------------
+# ---------------- Rules ----------------
 @login_required
 def rule_list(request):
     rules = SenderRule.objects.filter(Q(owner=request.user) | Q(owner__isnull=True))
@@ -243,3 +254,48 @@ def rule_delete(request, pk):
     rule = get_object_or_404(SenderRule, pk=pk, owner=request.user)
     rule.delete()
     return redirect("dashboard:rule_list")
+
+
+# ---------------- Reply rules (auto-reply) ----------------
+@login_required
+def reply_rule_list(request):
+    rules = ReplyRule.objects.filter(Q(owner=request.user) | Q(owner__isnull=True))
+    return render(request, "dashboard/reply_rule_list.html", {"rules": rules})
+
+
+@login_required
+def reply_rule_edit(request, pk=None):
+    rule = None
+    if pk:
+        rule = get_object_or_404(ReplyRule, pk=pk, owner=request.user)
+    if request.method == "POST":
+        data = request.POST
+        values = dict(
+            label=(data.get("label") or "").strip(),
+            sender_contains=(data.get("sender_contains") or "").strip(),
+            trigger_regex=(data.get("trigger_regex") or "").strip(),
+            reply_mode=data.get("reply_mode") or "capture",
+            capture_group=int(data.get("capture_group") or 1),
+            reply_text=(data.get("reply_text") or "").strip(),
+            target_mode=data.get("target_mode") or "sender",
+            target_number=(data.get("target_number") or "").strip(),
+            priority=int(data.get("priority") or 100),
+            is_active=bool(data.get("is_active")),
+        )
+        if values["label"] and values["trigger_regex"]:
+            if rule:
+                for k, v in values.items():
+                    setattr(rule, k, v)
+                rule.save()
+            else:
+                ReplyRule.objects.create(owner=request.user, **values)
+            return redirect("dashboard:reply_rule_list")
+    return render(request, "dashboard/reply_rule_form.html", {"rule": rule})
+
+
+@login_required
+@require_POST
+def reply_rule_delete(request, pk):
+    rule = get_object_or_404(ReplyRule, pk=pk, owner=request.user)
+    rule.delete()
+    return redirect("dashboard:reply_rule_list")

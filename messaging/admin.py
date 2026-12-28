@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import Message, SenderRule
+from .models import Message, ReplyRule, SenderRule
 
 
 @admin.register(SenderRule)
@@ -10,10 +10,17 @@ class SenderRuleAdmin(admin.ModelAdmin):
     search_fields = ("label", "sender_contains", "body_contains")
 
 
+@admin.register(ReplyRule)
+class ReplyRuleAdmin(admin.ModelAdmin):
+    list_display = ("label", "owner", "sender_contains", "reply_mode", "target_mode", "priority", "is_active")
+    list_filter = ("is_active", "reply_mode", "target_mode")
+    search_fields = ("label", "sender_contains", "trigger_regex")
+
+
 @admin.register(Message)
 class MessageAdmin(admin.ModelAdmin):
-    list_display = ("sender", "short_body", "category", "parsed_otp", "device", "received_at", "is_read")
-    list_filter = ("category", "is_read", "device")
+    list_display = ("sender", "short_body", "direction", "category", "parsed_otp", "device", "received_at", "is_read")
+    list_filter = ("direction", "category", "is_read", "device")
     search_fields = ("sender", "body", "parsed_otp")
     readonly_fields = ("content_hash", "created_at")
 

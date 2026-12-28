@@ -1,0 +1,41 @@
+{% extends "dashboard/base.html" %}
+{% block title %}Auto-reply rules · SMS Gateway{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h3 class="mb-0">Auto-reply rules</h3>
+  <a href="{% url 'dashboard:reply_rule_create' %}" class="btn btn-primary"><i class="bi bi-plus-lg"></i> Add rule</a>
+</div>
+<div class="alert alert-warning py-2 small">
+  <i class="bi bi-exclamation-triangle"></i>
+  Auto-reply only fires for a device that has <strong>Auto-reply ON</strong> (set per device). When a rule matches an
+  incoming SMS, the server tells the phone to text the reply back — this triggers <strong>real carrier charges</strong>.
+</div>
+<p class="text-muted small">For the Ooredoo/shop2game flow the keyword is inside the SMS
+(<em>“…répondez … en envoyant FF100”</em>), so the default rule captures it with
+<code>envoyant\s+([A-Za-z0-9]+)</code> and sends it back to the sender (4003).</p>
+<div class="card stat-card"><div class="table-responsive">
+<table class="table table-hover mb-0 align-middle">
+  <thead class="table-light"><tr><th>Label</th><th>Sender</th><th>Trigger</th><th>Reply</th><th>To</th><th>Priority</th><th>Active</th><th></th></tr></thead>
+  <tbody>
+  {% for r in rules %}
+    <tr>
+      <td>{{ r.label }}{% if not r.owner %} <span class="badge bg-secondary">global</span>{% endif %}</td>
+      <td>{{ r.sender_contains|default:"(any)" }}</td>
+      <td class="small"><code>{{ r.trigger_regex }}</code></td>
+      <td>{% if r.reply_mode == "fixed" %}“{{ r.reply_text }}”{% else %}group {{ r.capture_group }}{% endif %}</td>
+      <td>{% if r.target_mode == "number" %}{{ r.target_number }}{% else %}sender{% endif %}</td>
+      <td>{{ r.priority }}</td>
+      <td>{% if r.is_active %}<span class="text-success">●</span>{% else %}<span class="text-muted">●</span>{% endif %}</td>
+      <td>{% if r.owner %}
+        <a href="{% url 'dashboard:reply_rule_edit' r.pk %}" class="btn btn-sm btn-outline-secondary">Edit</a>
+        <form method="post" action="{% url 'dashboard:reply_rule_delete' r.pk %}" class="d-inline" onsubmit="return confirm('Delete rule?');">{% csrf_token %}
+          <button class="btn btn-sm btn-outline-danger">Delete</button></form>
+      {% endif %}</td>
+    </tr>
+  {% empty %}
+    <tr><td colspan="8" class="text-center text-muted py-3">No reply rules. Run <code>manage.py seed_rules</code> or add one.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div></div>
+{% endblock %}

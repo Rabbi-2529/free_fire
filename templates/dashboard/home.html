@@ -64,14 +64,15 @@
       if (empty) empty.remove();
       const t = new Date(d.received_at).toLocaleTimeString([], {hour:"2-digit", minute:"2-digit"});
       const tr = document.createElement("tr");
-      tr.className = "table-warning";
+      tr.className = d.direction === "out" ? "table-success" : "table-warning";
+      const arrow = d.direction === "out" ? '<span class="badge bg-dark">↗ sent</span> ' : '';
       tr.innerHTML = `<td class="small text-nowrap">${t}</td><td class="small">${esc(d.device)}</td>
-        <td>${esc(d.sender)}</td>
+        <td>${arrow}${esc(d.sender)}</td>
         <td><span class="badge ${badge[d.category]||"badge-other"}">${d.category}</span></td>
         <td>${d.otp ? `<code class="otp">${esc(d.otp)}</code>` : ""}</td>
         <td class="small">${esc(d.body).slice(0,70)}</td>`;
       feed.prepend(tr);
-      setTimeout(() => tr.classList.remove("table-warning"), 2500);
+      setTimeout(() => tr.classList.remove("table-warning", "table-success"), 2500);
     };
   }
   function esc(s){ return (s||"").replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
