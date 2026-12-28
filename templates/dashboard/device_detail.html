@@ -1,0 +1,49 @@
+{% extends "dashboard/base.html" %}
+{% block title %}{{ device.name }} · SMS Gateway{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h3 class="mb-0">{{ device.name }}</h3>
+  <a href="{% url 'dashboard:device_list' %}" class="btn btn-link">← All devices</a>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-md-6"><div class="card stat-card"><div class="card-body">
+    <table class="table table-sm mb-0">
+      <tr><th>Status</th><td>{% if device.is_online %}<span class="dot-online">●</span> Online{% else %}<span class="dot-offline">●</span> Offline{% endif %}</td></tr>
+      <tr><th>Paired</th><td>{% if device.is_paired %}Yes ({{ device.paired_at }}){% else %}No{% endif %}</td></tr>
+      <tr><th>SIM number</th><td>{{ device.sim_number|default:"—" }}</td></tr>
+      <tr><th>Phone model</th><td>{{ device.model_name|default:"—" }}</td></tr>
+      <tr><th>Last seen</th><td>{{ device.last_seen|default:"never" }}</td></tr>
+      <tr><th>Device ID</th><td><code>{{ device.device_id }}</code></td></tr>
+    </table>
+  </div></div></div>
+
+  <div class="col-md-6"><div class="card stat-card"><div class="card-body">
+    <h6>Actions</h6>
+    <a href="{% url 'dashboard:device_pair' device.device_id %}" class="btn btn-sm btn-primary mb-1"><i class="bi bi-qr-code"></i> Pair / re-pair</a>
+    <form method="post" action="{% url 'dashboard:device_rotate_keys' device.device_id %}" class="d-inline"
+          onsubmit="return confirm('Rotate keys? The phone must re-pair to keep working.');">{% csrf_token %}
+      <button class="btn btn-sm btn-outline-warning mb-1">Rotate keys</button></form>
+    <form method="post" action="{% url 'dashboard:device_toggle' device.device_id %}" class="d-inline">{% csrf_token %}
+      <button class="btn btn-sm btn-outline-secondary mb-1">{% if device.is_active %}Disable{% else %}Enable{% endif %}</button></form>
+    <form method="post" action="{% url 'dashboard:device_delete' device.device_id %}" class="d-inline"
+          onsubmit="return confirm('Delete this device and all its messages?');">{% csrf_token %}
+      <button class="btn btn-sm btn-outline-danger mb-1">Delete</button></form>
+  </div></div></div>
+</div>
+
+<div class="card stat-card"><div class="card-header bg-white"><strong>Recent messages</strong></div>
+<div class="table-responsive"><table class="table table-sm mb-0 align-middle">
+  <thead class="table-light"><tr><th>Time</th><th>Sender</th><th>Type</th><th>OTP</th><th>Message</th></tr></thead>
+  <tbody>
+  {% for m in messages %}
+    <tr><td class="small text-nowrap">{{ m.received_at|date:"m-d H:i" }}</td><td>{{ m.sender }}</td>
+      <td><span class="badge badge-{{ m.category }}">{{ m.get_category_display }}</span></td>
+      <td>{% if m.parsed_otp %}<code class="otp">{{ m.parsed_otp }}</code>{% endif %}</td>
+      <td class="small">{{ m.body|truncatechars:70 }}</td></tr>
+  {% empty %}
+    <tr><td colspan="5" class="text-center text-muted py-3">No messages from this device yet.</td></tr>
+  {% endfor %}
+  </tbody>
+</table></div></div>
+{% endblock %}

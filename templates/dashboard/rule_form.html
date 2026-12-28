@@ -1,0 +1,32 @@
+{% extends "dashboard/base.html" %}
+{% block title %}{% if rule %}Edit{% else %}Add{% endif %} rule · SMS Gateway{% endblock %}
+{% block content %}
+<h3 class="mb-3">{% if rule %}Edit rule{% else %}Add rule{% endif %}</h3>
+<div class="card stat-card" style="max-width:640px;"><div class="card-body">
+<form method="post">
+  {% csrf_token %}
+  <div class="mb-3"><label class="form-label">Label</label>
+    <input name="label" class="form-control" value="{{ rule.label|default:'' }}" required></div>
+  <div class="mb-3"><label class="form-label">Sender contains <span class="text-muted">(blank = any)</span></label>
+    <input name="sender_contains" class="form-control" value="{{ rule.sender_contains|default:'' }}" placeholder="garena"></div>
+  <div class="mb-3"><label class="form-label">Body contains <span class="text-muted">(optional)</span></label>
+    <input name="body_contains" class="form-control" value="{{ rule.body_contains|default:'' }}"></div>
+  <div class="mb-3"><label class="form-label">OTP regex <span class="text-muted">(one capture group; blank = default detector)</span></label>
+    <input name="otp_regex" class="form-control" value="{{ rule.otp_regex|default:'' }}" placeholder="(\d{4,8})"></div>
+  <div class="row">
+    <div class="col"><label class="form-label">Priority</label>
+      <input name="priority" type="number" class="form-control" value="{{ rule.priority|default:100 }}"></div>
+    <div class="col d-flex align-items-end"><div class="form-check me-3">
+      <input class="form-check-input" type="checkbox" name="extract_links" id="el" {% if rule.extract_links or not rule %}checked{% endif %}>
+      <label class="form-check-label" for="el">Extract links</label></div>
+      <div class="form-check">
+      <input class="form-check-input" type="checkbox" name="is_active" id="ia" {% if rule.is_active or not rule %}checked{% endif %}>
+      <label class="form-check-label" for="ia">Active</label></div></div>
+  </div>
+  <div class="mt-3">
+    <button class="btn btn-primary">Save</button>
+    <a href="{% url 'dashboard:rule_list' %}" class="btn btn-link">Cancel</a>
+  </div>
+</form>
+</div></div>
+{% endblock %}

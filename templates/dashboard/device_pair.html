@@ -1,0 +1,37 @@
+{% extends "dashboard/base.html" %}
+{% block title %}Pair device · SMS Gateway{% endblock %}
+{% block content %}
+<h3 class="mb-3">Pair “{{ device.name }}”</h3>
+<div class="row g-4">
+  <div class="col-md-5">
+    <div class="card stat-card"><div class="card-body text-center">
+      <p class="text-muted">Open the <strong>SMS Gateway</strong> app on the phone and either scan this QR or type the code.</p>
+      <img src="{% url 'dashboard:device_pair_qr' device.device_id %}" alt="pairing QR" class="img-fluid mb-3" style="max-width:240px;">
+      <div class="display-6 fw-bold text-primary" style="letter-spacing:4px;">{{ device.pairing_code }}</div>
+      <div class="small text-muted mb-3">Expires in 15 minutes.</div>
+      <form method="post" action="{% url 'dashboard:device_regen_code' device.device_id %}">{% csrf_token %}
+        <button class="btn btn-outline-secondary btn-sm">Generate new code</button>
+      </form>
+    </div></div>
+  </div>
+  <div class="col-md-7">
+    <div class="card stat-card"><div class="card-body">
+      <h6>How pairing works</h6>
+      <ol class="small">
+        <li>The app sends this code to <code>/api/pair/</code>.</li>
+        <li>The server returns the device’s <code>api_key</code> and <code>hmac_secret</code>.</li>
+        <li>The app stores them and signs every SMS it forwards.</li>
+      </ol>
+      <p class="small text-muted mb-1">Server URL the app should use:</p>
+      <input class="form-control form-control-sm mb-3" readonly value="{{ request.scheme }}://{{ request.get_host }}">
+      <a href="{% url 'dashboard:device_detail' device.device_id %}" class="btn btn-link px-0">← Back to device</a>
+    </div></div>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+// Auto-advance once the phone reports in (status flips to paired/online).
+setInterval(() => { if (document.hidden) return; }, 1000);
+</script>
+{% endblock %}

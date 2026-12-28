@@ -1,0 +1,32 @@
+{% extends "dashboard/base.html" %}
+{% block title %}Devices · SMS Gateway{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h3 class="mb-0">Devices</h3>
+  <a href="{% url 'dashboard:device_create' %}" class="btn btn-primary"><i class="bi bi-plus-lg"></i> Add device</a>
+</div>
+<div class="card stat-card"><div class="table-responsive">
+<table class="table table-hover mb-0 align-middle">
+  <thead class="table-light"><tr>
+    <th>Name</th><th>SIM</th><th>Status</th><th>Paired</th><th>Last seen</th><th></th>
+  </tr></thead>
+  <tbody>
+  {% for d in devices %}
+    <tr>
+      <td><a href="{% url 'dashboard:device_detail' d.device_id %}">{{ d.name }}</a><br>
+        <span class="small text-muted">{{ d.model_name|default:"—" }}</span></td>
+      <td>{{ d.sim_number|default:"—" }}</td>
+      <td>{% if d.is_online %}<span class="dot-online">●</span> Online{% else %}<span class="dot-offline">●</span> Offline{% endif %}
+        {% if not d.is_active %}<span class="badge bg-danger ms-1">disabled</span>{% endif %}</td>
+      <td>{% if d.is_paired %}<span class="badge bg-success">Paired</span>{% else %}
+        <a href="{% url 'dashboard:device_pair' d.device_id %}" class="badge bg-warning text-dark text-decoration-none">Pair now</a>{% endif %}</td>
+      <td class="small">{{ d.last_seen|default:"never" }}</td>
+      <td><a href="{% url 'dashboard:device_detail' d.device_id %}" class="btn btn-sm btn-outline-secondary">Manage</a></td>
+    </tr>
+  {% empty %}
+    <tr><td colspan="6" class="text-center text-muted py-4">No devices yet. Add one, then pair your phone.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div></div>
+{% endblock %}

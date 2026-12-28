@@ -1,0 +1,245 @@
+import io
+import json
+
+import qrcode
+from django.contrib.auth.decorators import login_required
+from django.db.models import Q
+from django.http import HttpResponse, JsonResponse
+from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
+from django.views.decorators.http import require_POST
+
+from devices.models import Device
+from messaging.models import Message, SenderRule
+
+
+def _owned_device(request, device_id):
+    return get_object_or_404(Device, device_id=device_id, owner=request.user)
+
+
+def _pairing_payload(request, device):
+    server = f"{request.scheme}://{request.get_host()}"
+    return json.dumps({"server": server, "code": device.pairing_code})
+
+
+# ---------------- Home ----------------
+@login_required
+def home(request):
+    devices = Device.objects.filter(owner=request.user)
+    messages = Message.objects.filter(device__owner=request.user)
+    recent = messages.select_related("device")[:15]
+    ctx = {
+        "device_count": devices.count(),
+        "online_count": sum(1 for d in devices if d.is_online),
+        "msg_count": messages.count(),
+        "otp_count": messages.filter(category__in=["otp", "both"]).count(),
+        "unread_count": messages.filter(is_read=False).count(),
+        "recent": recent,
+    }
+    return render(request, "dashboard/home.html", ctx)
+
+
+# ---------------- Devices ----------------
+@login_required
+def device_list(request):
+    devices = Device.objects.filter(owner=request.user)
+    return render(request, "dashboard/device_list.html", {"devices": devices})
+
+
+@login_required
+def device_create(request):
+    if request.method == "POST":
+        name = (request.POST.get("name") or "").strip()
+        sim_number = (request.POST.get("sim_number") or "").strip()
+        if name:
+            device = Device.objects.create(owner=request.user, name=name, sim_number=sim_number)
+            device.new_pairing_code()
+            return redirect("dashboard:device_pair", device_id=device.device_id)
+    return render(request, "dashboard/device_form.html", {})
+
+
+@login_required
+def device_detail(request, device_id):
+    device = _owned_device(request, device_id)
+    msgs = Message.objects.filter(device=device)[:25]
+    return render(request, "dashboard/device_detail.html", {"device": device, "messages": msgs})
+
+
+@login_required
+def device_pair(request, device_id):
+    device = _owned_device(request, device_id)
+    if not device.pairing_valid():
+        device.new_pairing_code()
+    return render(
+        request,
+        "dashboard/device_pair.html",
+        {"device": device, "payload": _pairing_payload(request, device)},
+    )
+
+
+@login_required
+def device_pair_qr(request, device_id):
+    device = _owned_device(request, device_id)
+    img = qrcode.make(_pairing_payload(request, device))
+    buf = io.BytesIO()
+    img.save(buf, format="PNG")
+    return HttpResponse(buf.getvalue(), content_type="image/png")
+
+
+@login_required
+@require_POST
+def device_regen_code(request, device_id):
+    device = _owned_device(request, device_id)
+    device.new_pairing_code()
+    return redirect("dashboard:device_pair", device_id=device.device_id)
+
+
+@login_required
+@require_POST
+def device_rotate_keys(request, device_id):
+    device = _owned_device(request, device_id)
+    device.rotate_keys()
+    device.new_pairing_code()  # phone must re-pair to pick up new secrets
+    return redirect("dashboard:device_pair", device_id=device.device_id)
+
+
+@login_required
+@require_POST
+def device_toggle(request, device_id):
+    device = _owned_device(request, device_id)
+    device.is_active = not device.is_active
+    device.save(update_fields=["is_active"])
+    return redirect("dashboard:device_detail", device_id=device.device_id)
+
+
+@login_required
+@require_POST
+def device_delete(request, device_id):
+    device = _owned_device(request, device_id)
+    device.delete()
+    return redirect("dashboard:device_list")
+
+
+# ---------------- Messages ----------------
+@login_required
+def message_list(request):
+    devices = Device.objects.filter(owner=request.user)
+    return render(request, "dashboard/message_list.html", {"devices": devices})
+
+
+@login_required
+def message_data(request):
+    """Server-side DataTables endpoint."""
+    qs = Message.objects.filter(device__owner=request.user).select_related("device")
+
+    device_id = request.GET.get("device")
+    if device_id:
+        qs = qs.filter(device__device_id=device_id)
+    category = request.GET.get("category")
+    if category:
+        qs = qs.filter(category=category)
+
+    total = qs.count()
+
+    search = request.GET.get("search[value]", "").strip()
+    if search:
+        qs = qs.filter(
+            Q(sender__icontains=search)
+            | Q(body__icontains=search)
+            | Q(parsed_otp__icontains=search)
+        )
+    filtered = qs.count()
+
+    columns = ["received_at", "device__name", "sender", "category", "parsed_otp", "body"]
+    order_col = request.GET.get("order[0][column]")
+    order_dir = request.GET.get("order[0][dir]", "desc")
+    if order_col is not None:
+        try:
+            field = columns[int(order_col)]
+            prefix = "" if order_dir == "asc" else "-"
+            qs = qs.order_by(f"{prefix}{field}")
+        except (ValueError, IndexError):
+            pass
+
+    try:
+        start = int(request.GET.get("start", 0))
+        length = int(request.GET.get("length", 25))
+    except ValueError:
+        start, length = 0, 25
+    length = min(length, 200)
+
+    rows = []
+    for m in qs[start:start + length]:
+        rows.append(
+            {
+                "id": m.id,
+                "received_at": timezone.localtime(m.received_at).strftime("%Y-%m-%d %H:%M"),
+                "device": m.device.name,
+                "sender": m.sender,
+                "category": m.category,
+                "otp": m.parsed_otp,
+                "links": m.parsed_links,
+                "body": m.body,
+                "is_read": m.is_read,
+            }
+        )
+
+    return JsonResponse(
+        {
+            "draw": int(request.GET.get("draw", 1)),
+            "recordsTotal": total,
+            "recordsFiltered": filtered,
+            "data": rows,
+        }
+    )
+
+
+@login_required
+@require_POST
+def message_mark_read(request, pk):
+    m = get_object_or_404(Message, pk=pk, device__owner=request.user)
+    m.is_read = True
+    m.save(update_fields=["is_read"])
+    return JsonResponse({"ok": True})
+
+
+# ---------------- Parse rules ----------------
+@login_required
+def rule_list(request):
+    rules = SenderRule.objects.filter(Q(owner=request.user) | Q(owner__isnull=True))
+    return render(request, "dashboard/rule_list.html", {"rules": rules})
+
+
+@login_required
+def rule_edit(request, pk=None):
+    rule = None
+    if pk:
+        rule = get_object_or_404(SenderRule, pk=pk, owner=request.user)
+    if request.method == "POST":
+        data = request.POST
+        values = dict(
+            label=(data.get("label") or "").strip(),
+            sender_contains=(data.get("sender_contains") or "").strip(),
+            body_contains=(data.get("body_contains") or "").strip(),
+            otp_regex=(data.get("otp_regex") or "").strip(),
+            extract_links=bool(data.get("extract_links")),
+            priority=int(data.get("priority") or 100),
+            is_active=bool(data.get("is_active")),
+        )
+        if values["label"]:
+            if rule:
+                for k, v in values.items():
+                    setattr(rule, k, v)
+                rule.save()
+            else:
+                SenderRule.objects.create(owner=request.user, **values)
+            return redirect("dashboard:rule_list")
+    return render(request, "dashboard/rule_form.html", {"rule": rule})
+
+
+@login_required
+@require_POST
+def rule_delete(request, pk):
+    rule = get_object_or_404(SenderRule, pk=pk, owner=request.user)
+    rule.delete()
+    return redirect("dashboard:rule_list")

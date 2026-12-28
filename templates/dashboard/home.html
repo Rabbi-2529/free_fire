@@ -1,0 +1,41 @@
+{% extends "dashboard/base.html" %}
+{% block title %}Dashboard · SMS Gateway{% endblock %}
+{% block content %}
+<h3 class="mb-4">Dashboard</h3>
+<div class="row g-3 mb-4">
+  <div class="col-6 col-md-3"><div class="card stat-card"><div class="card-body">
+    <div class="text-muted small">Devices</div><div class="h3 mb-0">{{ device_count }}</div>
+    <div class="small text-success">{{ online_count }} online</div></div></div></div>
+  <div class="col-6 col-md-3"><div class="card stat-card"><div class="card-body">
+    <div class="text-muted small">Messages</div><div class="h3 mb-0">{{ msg_count }}</div></div></div></div>
+  <div class="col-6 col-md-3"><div class="card stat-card"><div class="card-body">
+    <div class="text-muted small">OTP codes</div><div class="h3 mb-0">{{ otp_count }}</div></div></div></div>
+  <div class="col-6 col-md-3"><div class="card stat-card"><div class="card-body">
+    <div class="text-muted small">Unread</div><div class="h3 mb-0">{{ unread_count }}</div></div></div></div>
+</div>
+
+<div class="card stat-card">
+  <div class="card-header bg-white"><strong>Recent messages</strong></div>
+  <div class="table-responsive">
+    <table class="table table-sm table-hover mb-0 align-middle">
+      <thead class="table-light"><tr>
+        <th>Time</th><th>Device</th><th>Sender</th><th>Type</th><th>OTP</th><th>Message</th>
+      </tr></thead>
+      <tbody>
+        {% for m in recent %}
+        <tr>
+          <td class="small text-nowrap">{{ m.received_at|date:"H:i" }}</td>
+          <td class="small">{{ m.device.name }}</td>
+          <td>{{ m.sender }}</td>
+          <td><span class="badge badge-{{ m.category }}">{{ m.get_category_display }}</span></td>
+          <td>{% if m.parsed_otp %}<code class="otp">{{ m.parsed_otp }}</code>{% endif %}</td>
+          <td class="small">{{ m.body|truncatechars:70 }}</td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="6" class="text-center text-muted py-3">No messages yet. Pair a device to start.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

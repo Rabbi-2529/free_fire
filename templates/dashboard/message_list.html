@@ -1,0 +1,52 @@
+{% extends "dashboard/base.html" %}
+{% block title %}Messages · SMS Gateway{% endblock %}
+{% block content %}
+<h3 class="mb-3">Messages</h3>
+<div class="card stat-card"><div class="card-body">
+  <div class="row g-2 mb-3">
+    <div class="col-auto">
+      <select id="f-device" class="form-select form-select-sm">
+        <option value="">All devices</option>
+        {% for d in devices %}<option value="{{ d.device_id }}">{{ d.name }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="col-auto">
+      <select id="f-category" class="form-select form-select-sm">
+        <option value="">All types</option>
+        <option value="otp">OTP code</option>
+        <option value="link">Link</option>
+        <option value="both">OTP + link</option>
+        <option value="other">Other</option>
+      </select>
+    </div>
+  </div>
+  <table id="tbl" class="table table-hover table-sm w-100">
+    <thead><tr><th>Time</th><th>Device</th><th>Sender</th><th>Type</th><th>OTP</th><th>Message</th></tr></thead>
+  </table>
+</div></div>
+{% endblock %}
+{% block scripts %}
+<script>
+const badge = {otp:"badge-otp", link:"badge-link", both:"badge-both", other:"badge-other"};
+function esc(s){ return (s||"").replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+const table = $('#tbl').DataTable({
+  processing: true, serverSide: true, order: [[0, "desc"]], pageLength: 25,
+  ajax: {
+    url: "{% url 'dashboard:message_data' %}",
+    data: d => { d.device = $('#f-device').val(); d.category = $('#f-category').val(); }
+  },
+  columns: [
+    { data: "received_at" },
+    { data: "device" },
+    { data: "sender" },
+    { data: "category", render: c => `<span class="badge ${badge[c]||'badge-other'}">${c}</span>` },
+    { data: "otp", render: o => o ? `<code class="otp">${esc(o)}</code>` : "" },
+    { data: null, orderable:false, render: r => {
+        let links = (r.links||[]).map(u => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(u)}</a>`).join("<br>");
+        return `<div>${esc(r.body)}</div>${links ? `<div class="small">${links}</div>` : ""}`;
+      } }
+  ]
+});
+$('#f-device, #f-category').on('change', () => table.ajax.reload());
+</script>
+{% endblock %}

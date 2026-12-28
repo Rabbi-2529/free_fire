@@ -1,0 +1,34 @@
+{% extends "dashboard/base.html" %}
+{% block title %}Rules · SMS Gateway{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h3 class="mb-0">Parsing rules</h3>
+  <a href="{% url 'dashboard:rule_create' %}" class="btn btn-primary"><i class="bi bi-plus-lg"></i> Add rule</a>
+</div>
+<p class="text-muted">Rules decide which SMS to keep and how to pull out the OTP and links. Lower priority is checked first. Global rules (no owner) apply to everyone and can’t be edited here.</p>
+<div class="card stat-card"><div class="table-responsive">
+<table class="table table-hover mb-0 align-middle">
+  <thead class="table-light"><tr><th>Label</th><th>Sender contains</th><th>Body contains</th><th>OTP regex</th><th>Links</th><th>Priority</th><th>Active</th><th></th></tr></thead>
+  <tbody>
+  {% for r in rules %}
+    <tr>
+      <td>{{ r.label }}{% if not r.owner %} <span class="badge bg-secondary">global</span>{% endif %}</td>
+      <td>{{ r.sender_contains|default:"(any)" }}</td>
+      <td>{{ r.body_contains|default:"—" }}</td>
+      <td class="small"><code>{{ r.otp_regex|default:"(default)" }}</code></td>
+      <td>{% if r.extract_links %}✓{% else %}—{% endif %}</td>
+      <td>{{ r.priority }}</td>
+      <td>{% if r.is_active %}<span class="text-success">●</span>{% else %}<span class="text-muted">●</span>{% endif %}</td>
+      <td>{% if r.owner %}
+        <a href="{% url 'dashboard:rule_edit' r.pk %}" class="btn btn-sm btn-outline-secondary">Edit</a>
+        <form method="post" action="{% url 'dashboard:rule_delete' r.pk %}" class="d-inline" onsubmit="return confirm('Delete rule?');">{% csrf_token %}
+          <button class="btn btn-sm btn-outline-danger">Delete</button></form>
+      {% endif %}</td>
+    </tr>
+  {% empty %}
+    <tr><td colspan="8" class="text-center text-muted py-3">No rules. Run <code>manage.py seed_rules</code> or add one.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div></div>
+{% endblock %}
