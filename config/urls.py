@@ -3,6 +3,7 @@ from django.urls import include, path
 
 urlpatterns = [
     path("admin/", admin.site.urls),
+    path("api/", include("messaging.api_urls")),
     path("api/", include("devices.api_urls")),
-    # messaging + dashboard routes are wired up in later phases.
+    # dashboard routes are wired up in a later phase.
 ]

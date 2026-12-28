@@ -37,6 +37,7 @@ INSTALLED_APPS = [
     "channels",
     # local
     "devices",
+    "messaging",
 ]
 
 MIDDLEWARE = [
