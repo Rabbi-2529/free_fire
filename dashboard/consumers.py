@@ -26,3 +26,6 @@ class FeedConsumer(AsyncWebsocketConsumer):
 
     async def purchase_update(self, event):
         await self.send(text_data=json.dumps({"type": "purchase", "data": event["data"]}))
+
+    async def redeem_update(self, event):
+        await self.send(text_data=json.dumps({"type": "redeem", "data": event["data"]}))

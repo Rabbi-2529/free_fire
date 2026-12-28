@@ -20,8 +20,8 @@ from datetime import timedelta
 
 from django.utils import timezone
 
-from .models import Purchase
-from .realtime import broadcast_purchase
+from .models import Purchase, RedeemOrder
+from .realtime import broadcast_purchase, broadcast_redeem
 
 # How long after a confirmation request a success/reply can still belong to it.
 MATCH_WINDOW_MINUTES = 180
@@ -34,6 +34,52 @@ _KEYWORD_RE = re.compile(r"envoyant\s+([A-Za-z0-9]+)", re.IGNORECASE)
 
 _SUCCESS_HINTS = ("succes", "effectue avec succes", "a bien ete", "complete")
 _FAILURE_HINTS = ("echou", "echec", "annul", "refus", "insuffisant", "expir")
+
+# How far back to look for a pending RedeemOrder to auto-confirm.
+REDEEM_MATCH_HOURS = 6
+_DIAMONDS_RE = re.compile(r"(\d[\d,]*)")
+
+
+def _diamonds(text: str) -> str:
+    """The diamond count in a pack label, digits only ('💎 1,060' -> '1060')."""
+    m = _DIAMONDS_RE.search(text or "")
+    return m.group(1).replace(",", "") if m else ""
+
+
+def sync_redeem_status(owner_id, pack, purchase_status, ts):
+    """
+    Best-effort: when a carrier purchase finishes, flip the matching PENDING
+    RedeemOrder to confirmed/failed. The SMS carries no Player ID, so we match
+    by owner + diamond count, falling back to the most recent pending order
+    (correct when the operator does one top-up at a time). Never raises.
+    """
+    try:
+        target = {"success": "confirmed", "failed": "failed"}.get(purchase_status)
+        if target is None or owner_id is None:
+            return None
+        cutoff = timezone.now() - timedelta(hours=REDEEM_MATCH_HOURS)
+        pending = list(
+            RedeemOrder.objects.filter(
+                owner_id=owner_id, status="pending", created_at__gte=cutoff
+            ).order_by("-created_at")
+        )
+        if not pending:
+            return None
+        dia = _diamonds(pack)
+        order = next((o for o in pending if dia and _diamonds(o.pack) == dia), None)
+        if order is None:
+            order = pending[0]  # one-at-a-time fallback: newest pending
+        order.status = target
+        if target == "confirmed":
+            order.confirmed_at = ts
+        tag = "[auto from carrier SMS]"
+        if tag not in (order.note or ""):
+            order.note = (order.note + " " if order.note else "") + tag
+        order.save()
+        broadcast_redeem(order)
+        return order
+    except Exception:
+        return None
 
 
 def _norm(text: str) -> str:
@@ -107,6 +153,8 @@ def track_incoming(message):
             p.pack = _pack(body)
         p.save()
         broadcast_purchase(p)
+        # Reflect the result onto the matching pending RedeemOrder.
+        sync_redeem_status(owner_id, p.pack, kind, ts)
         return p
     except Exception:
         return None

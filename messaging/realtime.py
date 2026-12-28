@@ -51,3 +51,21 @@ def broadcast_purchase(purchase):
         owner_group(purchase.owner_id),
         {"type": "purchase.update", "data": payload},
     )
+
+
+def broadcast_redeem(order):
+    """Push a Redeem order status change to the owner's live Redeem page."""
+    layer = get_channel_layer()
+    if layer is None or order.owner_id is None:
+        return
+    payload = {
+        "id": order.id,
+        "player_id": order.player_id,
+        "status": order.status,
+        "status_label": order.get_status_display(),
+        "confirmed_at": order.confirmed_at.isoformat() if order.confirmed_at else None,
+    }
+    async_to_sync(layer.group_send)(
+        owner_group(order.owner_id),
+        {"type": "redeem.update", "data": payload},
+    )

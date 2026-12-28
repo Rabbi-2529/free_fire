@@ -23,13 +23,13 @@ your <a href="{% url 'dashboard:reply_rule_list' %}">Auto-reply</a> rules — co
   </tr></thead>
   <tbody>
   {% for o in orders %}
-    <tr>
+    <tr data-id="{{ o.pk }}">
       <td><code class="otp">{{ o.player_id }}</code>{% if o.player_name %}<br><span class="small text-muted">{{ o.player_name }}</span>{% endif %}</td>
       <td class="small">{{ o.get_region_display }}</td>
       <td>{{ o.pack|default:"—" }}</td>
       <td>{{ o.amount|default:"—" }}</td>
       <td class="small">{{ o.get_payment_method_display|default:"—" }}</td>
-      <td>
+      <td class="js-status">
         {% if o.status == "confirmed" %}<span class="badge bg-success">Confirmed</span>
         {% elif o.status == "pending" %}<span class="badge bg-warning text-dark">Pending</span>
         {% elif o.status == "failed" %}<span class="badge bg-danger">Failed</span>
@@ -62,5 +62,31 @@ your <a href="{% url 'dashboard:reply_rule_list' %}">Auto-reply</a> rules — co
       $('#tbl').DataTable({ order: [[6, 'desc']], pageLength: 25, columnDefs: [{ orderable: false, targets: 7 }] });
     }
   });
+
+  // Live status: when a purchase auto-confirms an order, flip its badge in place.
+  (function () {
+    const BADGE = {
+      confirmed: '<span class="badge bg-success">Confirmed</span>',
+      pending: '<span class="badge bg-warning text-dark">Pending</span>',
+      failed: '<span class="badge bg-danger">Failed</span>',
+      cancelled: '<span class="badge bg-secondary">Cancelled</span>',
+    };
+    const proto = location.protocol === "https:" ? "wss" : "ws";
+    function connect() {
+      const ws = new WebSocket(`${proto}://${location.host}/ws/feed/`);
+      ws.onclose = () => setTimeout(connect, 3000);
+      ws.onmessage = (e) => {
+        const msg = JSON.parse(e.data);
+        if (msg.type !== "redeem") return;
+        const tr = document.querySelector(`#tbl tbody tr[data-id="${msg.data.id}"]`);
+        if (!tr) return;
+        const cell = tr.querySelector(".js-status");
+        if (cell) cell.innerHTML = BADGE[msg.data.status] || cell.innerHTML;
+        tr.classList.add("table-success");
+        setTimeout(() => tr.classList.remove("table-success"), 2500);
+      };
+    }
+    connect();
+  })();
 </script>
 {% endblock %}
