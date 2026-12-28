@@ -61,6 +61,54 @@
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 <script src="https://cdn.datatables.net/1.13.8/js/jquery.dataTables.min.js"></script>
 <script src="https://cdn.datatables.net/1.13.8/js/dataTables.bootstrap5.min.js"></script>
+<script>
+// Shared helpers for OTP copy + link-open buttons on message/purchase rows.
+window.ffEsc = function (s) {
+  return (s || "").replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+};
+// OTP cell: the code + a one-click Copy button.
+window.ffOtpHtml = function (otp) {
+  if (!otp) return "";
+  const v = window.ffEsc(otp);
+  return `<code class="otp">${v}</code>`
+    + ` <button type="button" class="btn btn-sm btn-outline-secondary js-copy py-0 px-1" data-copy="${v}" title="Copy code">`
+    + `<i class="bi bi-clipboard"></i></button>`;
+};
+// One "Open ↗" button per link (opens in a new tab).
+window.ffLinkBtns = function (links) {
+  return (links || []).map(u => {
+    const e = window.ffEsc(u);
+    return `<a href="${e}" target="_blank" rel="noopener" class="btn btn-sm btn-outline-primary py-0 px-1 me-1 mt-1" title="${e}">`
+      + `<i class="bi bi-box-arrow-up-right"></i> Open</a>`;
+  }).join("");
+};
+// Copy with a legacy fallback, so it works even where the Clipboard API is blocked.
+window.ffCopy = function (text) {
+  const clip = (navigator.clipboard && window.isSecureContext)
+    ? navigator.clipboard.writeText(text) : Promise.reject();
+  return clip.catch(() => new Promise((res, rej) => {
+    const ta = document.createElement("textarea");
+    ta.value = text; ta.setAttribute("readonly", "");
+    ta.style.position = "fixed"; ta.style.top = "0"; ta.style.opacity = "0";
+    document.body.appendChild(ta); ta.focus(); ta.select();
+    let ok = false; try { ok = document.execCommand("copy"); } catch (e) {}
+    document.body.removeChild(ta); ok ? res() : rej();
+  }));
+};
+// Delegated copy handler — works for server-rendered and live/DataTables rows.
+document.addEventListener("click", function (e) {
+  const btn = e.target.closest(".js-copy");
+  if (!btn) return;
+  const text = btn.getAttribute("data-copy") || "";
+  const html = btn.innerHTML;
+  const flash = (icon, add) => {
+    btn.innerHTML = `<i class="bi ${icon}"></i>`;
+    btn.classList.add(add); btn.classList.remove("btn-outline-secondary");
+    setTimeout(() => { btn.innerHTML = html; btn.classList.remove(add); btn.classList.add("btn-outline-secondary"); }, 1200);
+  };
+  window.ffCopy(text).then(() => flash("bi-check2", "btn-success")).catch(() => flash("bi-x", "btn-danger"));
+});
+</script>
 {% block scripts %}{% endblock %}
 </body>
 </html>

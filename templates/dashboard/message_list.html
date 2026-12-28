@@ -45,10 +45,10 @@ const table = $('#tbl').DataTable({
         return arrow + esc(r.sender);
       } },
     { data: "category", render: c => `<span class="badge ${badge[c]||'badge-other'}">${c}</span>` },
-    { data: "otp", render: o => o ? `<code class="otp">${esc(o)}</code>` : "" },
+    { data: "otp", render: o => window.ffOtpHtml(o) },
     { data: null, orderable:false, render: r => {
-        let links = (r.links||[]).map(u => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(u)}</a>`).join("<br>");
-        return `<div>${esc(r.body)}</div>${links ? `<div class="small">${links}</div>` : ""}`;
+        const links = window.ffLinkBtns(r.links);
+        return `<div>${esc(r.body)}</div>${links ? `<div class="mt-1">${links}</div>` : ""}`;
       } }
   ]
 });
