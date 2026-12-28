@@ -35,7 +35,8 @@ INSTALLED_APPS = [
     "rest_framework",
     "corsheaders",
     "channels",
-    # local apps are added in later phases
+    # local
+    "devices",
 ]
 
 MIDDLEWARE = [
