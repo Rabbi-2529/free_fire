@@ -35,11 +35,11 @@
   </div>
 
   <div class="row mb-3">
-    <div class="col"><label class="form-label">Device / SIM</label>
-      <select name="device" class="form-select">
+    <div class="col"><label class="form-label">Payment method</label>
+      <select name="payment_method" class="form-select">
         <option value="">—</option>
-        {% for d in devices %}
-          <option value="{{ d.device_id }}" {% if order.device_id == d.id %}selected{% endif %}>{{ d.name }}</option>
+        {% for val, label in payment_choices %}
+          <option value="{{ val }}" {% if order.payment_method == val %}selected{% endif %}>{{ label }}</option>
         {% endfor %}
       </select></div>
     <div class="col"><label class="form-label">Status</label>

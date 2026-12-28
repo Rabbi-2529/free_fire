@@ -311,7 +311,7 @@ REDEEM_PACKAGES = [
 
 @login_required
 def redeem_list(request):
-    orders = RedeemOrder.objects.filter(owner=request.user).select_related("device")
+    orders = RedeemOrder.objects.filter(owner=request.user)
     status = request.GET.get("status")
     if status in dict(RedeemOrder.STATUS_CHOICES):
         orders = orders.filter(status=status)
@@ -332,22 +332,20 @@ def redeem_edit(request, pk=None):
     order = None
     if pk:
         order = get_object_or_404(RedeemOrder, pk=pk, owner=request.user)
-    devices = Device.objects.filter(owner=request.user)
     if request.method == "POST":
         data = request.POST
         player_id = (data.get("player_id") or "").strip()
-        device = None
-        dev_id = data.get("device")
-        if dev_id:
-            device = Device.objects.filter(device_id=dev_id, owner=request.user).first()
         status = data.get("status") or "pending"
+        payment_method = data.get("payment_method") or ""
+        if payment_method not in dict(RedeemOrder.PAYMENT_CHOICES):
+            payment_method = ""
         values = dict(
             player_id=player_id,
             player_name=(data.get("player_name") or "").strip(),
             pack=(data.get("pack") or "").strip(),
             amount=(data.get("amount") or "").strip(),
             note=(data.get("note") or "").strip(),
-            device=device,
+            payment_method=payment_method,
             status=status,
         )
         if player_id:
@@ -369,7 +367,7 @@ def redeem_edit(request, pk=None):
     return render(
         request,
         "dashboard/redeem_form.html",
-        {"order": order, "devices": devices, "packages": REDEEM_PACKAGES},
+        {"order": order, "packages": REDEEM_PACKAGES, "payment_choices": RedeemOrder.PAYMENT_CHOICES},
     )
 
 

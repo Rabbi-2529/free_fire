@@ -94,6 +94,11 @@ class RedeemOrder(models.Model):
         ("failed", "Failed"),
         ("cancelled", "Cancelled"),
     ]
+    PAYMENT_CHOICES = [
+        ("ooredoo", "Ooredoo"),
+        ("djezzy", "Djezzy"),
+        ("mobilis", "Mobilis"),
+    ]
 
     owner = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="redeem_orders"
@@ -102,9 +107,8 @@ class RedeemOrder(models.Model):
     player_name = models.CharField(max_length=80, blank=True, help_text="In-game nickname (confirm on shop2game)")
     pack = models.CharField(max_length=60, blank=True, help_text="e.g. Diamond 100")
     amount = models.CharField(max_length=30, blank=True, help_text="Price paid, e.g. US$1")
-    device = models.ForeignKey(
-        Device, on_delete=models.SET_NULL, null=True, blank=True, related_name="redeem_orders",
-        help_text="Phone/SIM used for the top-up",
+    payment_method = models.CharField(
+        max_length=20, choices=PAYMENT_CHOICES, blank=True, help_text="Carrier billing method"
     )
     status = models.CharField(max_length=10, choices=STATUS_CHOICES, default="pending", db_index=True)
     note = models.CharField(max_length=200, blank=True)
