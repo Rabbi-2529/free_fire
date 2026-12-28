@@ -17,9 +17,14 @@
 
   <div class="mb-3">
     <label class="form-label">Player ID <span class="text-danger">*</span></label>
-    <input name="player_id" class="form-control form-control-lg" value="{{ order.player_id|default:'' }}"
-           placeholder="e.g. 123456789" required autofocus>
-    <div class="form-text">The customer's Free Fire player ID (shown in-game under the avatar).</div>
+    <div class="input-group">
+      <input name="player_id" id="rg-player-id" class="form-control form-control-lg" value="{{ order.player_id|default:'' }}"
+             placeholder="e.g. 123456789" required autofocus>
+      <button type="button" id="rg-lookup" class="btn btn-outline-primary">
+        Look up <i class="bi bi-box-arrow-up-right"></i>
+      </button>
+    </div>
+    <div class="form-text" id="rg-lookup-hint">The customer's Free Fire player ID (shown in-game under the avatar). Use <strong>Look up</strong> to open the top-up site and read the nickname.</div>
   </div>
 
   <div class="mb-3">
@@ -95,6 +100,21 @@
   // Initial load keeps the saved pack/payment; changing region resets them.
   populate(regionSel.value, true);
   regionSel.addEventListener('change', function () { populate(regionSel.value, false); });
+
+  // "Look up" — open the region's top-up site and copy the Player ID to paste in.
+  const lookupBtn = document.getElementById('rg-lookup');
+  const playerInput = document.getElementById('rg-player-id');
+  const hint = document.getElementById('rg-lookup-hint');
+  lookupBtn.addEventListener('click', function () {
+    const cfg = REGIONS[regionSel.value] || REGIONS['dz'];
+    const id = (playerInput.value || '').trim();
+    if (id && navigator.clipboard) {
+      navigator.clipboard.writeText(id).then(function () {
+        hint.innerHTML = 'Player ID <strong>' + id + '</strong> copied — paste it on the site, then copy the nickname back into <strong>Player name</strong>.';
+      }).catch(function () {});
+    }
+    window.open(cfg.url, '_blank', 'noopener');
+  });
 })();
 </script>
 {% endblock %}

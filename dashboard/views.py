@@ -306,6 +306,7 @@ def reply_rule_delete(request, pk):
 REDEEM_REGIONS = {
     "dz": {
         "label": "Algeria (shop2game)",
+        "url": "https://shop2game.com/",
         "packages": [
             "💎 100", "💎 210", "💎 310", "💎 520", "💎 1,060", "💎 2,180", "💎 5,600",
             "Weekly Subscription", "Monthly Subscription", "Booyah Pass",
@@ -314,6 +315,7 @@ REDEEM_REGIONS = {
     },
     "sg": {
         "label": "Singapore (garena.sg)",
+        "url": "https://shop.garena.sg/?app=100067",
         "packages": [
             "💎 25", "💎 100", "💎 310", "💎 520", "💎 1,060", "💎 2,180", "💎 5,600", "💎 11,500",
             "Weekly Membership", "Monthly Membership", "Weekly Lite",
