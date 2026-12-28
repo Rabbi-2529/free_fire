@@ -3,7 +3,7 @@
 {% block content %}
 <h3 class="mb-3"><i class="bi bi-gem"></i> {% if order %}Edit redeem order{% else %}New redeem order{% endif %}</h3>
 <div class="card stat-card" style="max-width:640px;"><div class="card-body">
-<form method="post">
+<form method="post" id="rg-form">
   {% csrf_token %}
   <div class="mb-3">
     <label class="form-label">Region</label>
@@ -56,8 +56,10 @@
   <div class="mb-3"><label class="form-label">Note</label>
     <input name="note" class="form-control" value="{{ order.note|default:'' }}" placeholder="optional"></div>
 
-  <button class="btn btn-primary">Save</button>
+  <button class="btn btn-primary btn-lg" id="rg-redeem"><i class="bi bi-gem"></i> Redeem</button>
   <a href="{% url 'dashboard:redeem_list' %}" class="btn btn-link">Cancel</a>
+  <div class="form-text mt-2">Saves a <strong>pending</strong> order and opens the top-up site (Player ID copied) so you
+    complete the top-up there. The carrier SMS then confirms the order automatically.</div>
 </form>
 </div></div>
 {{ regions|json_script:"rg-data" }}
@@ -113,6 +115,15 @@
         hint.innerHTML = 'Player ID <strong>' + id + '</strong> copied — paste it on the site, then copy the nickname back into <strong>Player name</strong>.';
       }).catch(function () {});
     }
+    window.open(cfg.url, '_blank', 'noopener');
+  });
+
+  // "Redeem" — save the pending order AND launch the top-up in one click.
+  document.getElementById('rg-form').addEventListener('submit', function () {
+    const cfg = REGIONS[regionSel.value] || REGIONS['dz'];
+    const id = (playerInput.value || '').trim();
+    if (id) window.ffCopy(id).catch(function () {});
+    // New tab for the top-up site; the form still submits and saves the order.
     window.open(cfg.url, '_blank', 'noopener');
   });
 })();
