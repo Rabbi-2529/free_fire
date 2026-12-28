@@ -1,0 +1,12 @@
+Django==5.1.3
+djangorestframework==3.16.0
+channels==4.2.2
+django-cors-headers
+python-dotenv
+qrcode
+# Production extras (optional):
+# psycopg2-binary        # PostgreSQL driver
+# channels-redis         # Redis channel layer for real-time at scale
+# gunicorn               # WSGI (if not using ASGI/daphne)
+# daphne                 # ASGI server for Channels
+# whitenoise             # static files serving
