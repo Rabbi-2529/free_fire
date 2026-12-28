@@ -6,7 +6,7 @@ import android.content.Intent
 import android.os.Bundle
 import android.provider.Telephony
 import android.telephony.SmsMessage
-import com.thingbd.smsgateway.Prefs.isPaired
+import com.thingbd.smsgateway.isPaired
 import com.thingbd.smsgateway.db.QueueDb
 import com.thingbd.smsgateway.db.QueuedSms
 import kotlinx.coroutines.CoroutineScope

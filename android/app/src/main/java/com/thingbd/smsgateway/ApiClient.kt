@@ -1,10 +1,10 @@
 package com.thingbd.smsgateway
 
 import android.content.Context
-import com.thingbd.smsgateway.Prefs.apiKey
-import com.thingbd.smsgateway.Prefs.deviceId
-import com.thingbd.smsgateway.Prefs.hmacSecret
-import com.thingbd.smsgateway.Prefs.serverUrl
+import com.thingbd.smsgateway.apiKey
+import com.thingbd.smsgateway.pairedDeviceId
+import com.thingbd.smsgateway.hmacSecret
+import com.thingbd.smsgateway.serverUrl
 import com.thingbd.smsgateway.db.QueuedSms
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -46,7 +46,7 @@ class ApiClient(private val ctx: Context) {
                 val j = JSONObject(text)
                 with(ctx) {
                     serverUrl = server
-                    deviceId = j.getString("device_id")
+                    pairedDeviceId = j.getString("device_id")
                     apiKey = j.getString("api_key")
                     hmacSecret = j.getString("hmac_secret")
                 }
@@ -107,7 +107,7 @@ class ApiClient(private val ctx: Context) {
 
     private fun signedPost(path: String, raw: ByteArray): String? {
         val server = ctx.serverUrl
-        val devId = ctx.deviceId
+        val devId = ctx.pairedDeviceId
         if (server.isEmpty() || devId.isEmpty()) return null
         val ts = (System.currentTimeMillis() / 1000).toString()
         val sig = Crypto.signature(ctx.hmacSecret, devId, ts, raw)

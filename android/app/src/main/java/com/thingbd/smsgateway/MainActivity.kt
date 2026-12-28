@@ -9,10 +9,11 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
-import com.thingbd.smsgateway.Prefs.clearPairing
-import com.thingbd.smsgateway.Prefs.deviceId
-import com.thingbd.smsgateway.Prefs.isPaired
-import com.thingbd.smsgateway.Prefs.serverUrl
+import com.thingbd.smsgateway.clearPairing
+import com.thingbd.smsgateway.pairedDeviceId
+import com.thingbd.smsgateway.deviceName
+import com.thingbd.smsgateway.isPaired
+import com.thingbd.smsgateway.serverUrl
 import com.thingbd.smsgateway.databinding.ActivityMainBinding
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -89,7 +90,7 @@ class MainActivity : AppCompatActivity() {
             }
             b.btnPair.isEnabled = true
             if (res.ok) {
-                if (name.isNotEmpty()) Prefs.run { deviceName = name }
+                if (name.isNotEmpty()) this@MainActivity.deviceName = name
                 HeartbeatWorker.schedule(this@MainActivity)
                 ForwardWorker.enqueue(this@MainActivity)
                 toast("Paired successfully")
@@ -119,7 +120,7 @@ class MainActivity : AppCompatActivity() {
             b.txtStatus.text = buildString {
                 append("Paired ✓\n\n")
                 append("Server: ${serverUrl}\n")
-                append("Device ID: ${deviceId}\n")
+                append("Device ID: ${pairedDeviceId}\n")
                 append(if (smsGranted()) "Forwarding incoming SMS." else "Grant SMS permission to forward.")
             }
         }

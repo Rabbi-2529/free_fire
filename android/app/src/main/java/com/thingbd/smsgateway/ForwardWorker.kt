@@ -9,7 +9,7 @@ import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
-import com.thingbd.smsgateway.Prefs.isPaired
+import com.thingbd.smsgateway.isPaired
 import com.thingbd.smsgateway.db.QueueDb
 import java.util.concurrent.TimeUnit
 

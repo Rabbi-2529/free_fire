@@ -13,5 +13,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "SMS Gateway"
+rootProject.name = "Free Fire Redeem"
 include(":app")

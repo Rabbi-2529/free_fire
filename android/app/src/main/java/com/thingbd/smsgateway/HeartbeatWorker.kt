@@ -8,7 +8,7 @@ import androidx.work.NetworkType
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
-import com.thingbd.smsgateway.Prefs.isPaired
+import com.thingbd.smsgateway.isPaired
 import java.util.concurrent.TimeUnit
 
 /** Periodic ping so the dashboard shows the phone as online, and flushes any stragglers. */
