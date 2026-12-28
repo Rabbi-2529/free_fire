@@ -11,6 +11,7 @@ from devices.auth import DeviceAuthError, authenticate_device
 
 from .models import Message, SenderRule
 from .parsing import parse_message
+from .realtime import broadcast_message
 
 
 def _parse_received_at(value):
@@ -76,6 +77,7 @@ def _ingest_one(device, rules, item):
         existing = Message.objects.filter(device=device, content_hash=content_hash).first()
         return {"status": "duplicate", "message_id": existing.id if existing else None}
 
+    broadcast_message(msg)
     return {
         "status": "stored",
         "message_id": msg.id,

@@ -15,13 +15,16 @@
 </div>
 
 <div class="card stat-card">
-  <div class="card-header bg-white"><strong>Recent messages</strong></div>
+  <div class="card-header bg-white d-flex justify-content-between align-items-center">
+    <strong>Live feed</strong>
+    <span class="small text-muted"><span id="ws-dot" class="dot-offline">●</span> <span id="ws-state">connecting…</span></span>
+  </div>
   <div class="table-responsive">
     <table class="table table-sm table-hover mb-0 align-middle">
       <thead class="table-light"><tr>
         <th>Time</th><th>Device</th><th>Sender</th><th>Type</th><th>OTP</th><th>Message</th>
       </tr></thead>
-      <tbody>
+      <tbody id="feed">
         {% for m in recent %}
         <tr>
           <td class="small text-nowrap">{{ m.received_at|date:"H:i" }}</td>
@@ -32,10 +35,47 @@
           <td class="small">{{ m.body|truncatechars:70 }}</td>
         </tr>
         {% empty %}
-        <tr><td colspan="6" class="text-center text-muted py-3">No messages yet. Pair a device to start.</td></tr>
+        <tr id="empty-row"><td colspan="6" class="text-center text-muted py-3">No messages yet. Pair a device to start.</td></tr>
         {% endfor %}
       </tbody>
     </table>
   </div>
 </div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+  const proto = location.protocol === "https:" ? "wss" : "ws";
+  const dot = document.getElementById("ws-dot");
+  const state = document.getElementById("ws-state");
+  const feed = document.getElementById("feed");
+  const badge = {otp:"badge-otp", link:"badge-link", both:"badge-both", other:"badge-other"};
+
+  function connect() {
+    const ws = new WebSocket(`${proto}://${location.host}/ws/feed/`);
+    ws.onopen = () => { dot.className = "dot-online"; state.textContent = "live"; };
+    ws.onclose = () => { dot.className = "dot-offline"; state.textContent = "reconnecting…"; setTimeout(connect, 3000); };
+    ws.onmessage = (e) => {
+      const msg = JSON.parse(e.data);
+      if (msg.type !== "message") return;
+      const d = msg.data;
+      const empty = document.getElementById("empty-row");
+      if (empty) empty.remove();
+      const t = new Date(d.received_at).toLocaleTimeString([], {hour:"2-digit", minute:"2-digit"});
+      const tr = document.createElement("tr");
+      tr.className = "table-warning";
+      tr.innerHTML = `<td class="small text-nowrap">${t}</td><td class="small">${esc(d.device)}</td>
+        <td>${esc(d.sender)}</td>
+        <td><span class="badge ${badge[d.category]||"badge-other"}">${d.category}</span></td>
+        <td>${d.otp ? `<code class="otp">${esc(d.otp)}</code>` : ""}</td>
+        <td class="small">${esc(d.body).slice(0,70)}</td>`;
+      feed.prepend(tr);
+      setTimeout(() => tr.classList.remove("table-warning"), 2500);
+    };
+  }
+  function esc(s){ return (s||"").replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+  connect();
+})();
+</script>
 {% endblock %}
