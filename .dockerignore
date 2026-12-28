@@ -1,0 +1,14 @@
+.git
+.gitignore
+android
+*.sqlite3
+__pycache__
+**/__pycache__
+.env
+.env.*
+!.env.production
+staticfiles
+.venv
+venv
+*.md
+docs

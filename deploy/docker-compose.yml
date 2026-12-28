@@ -1,0 +1,60 @@
+# Turnkey production stack: Postgres + Redis + Daphne (ASGI) + Nginx.
+# Run from the deploy/ directory:
+#   cp ../.env.production.example ../.env.production   # then edit
+#   docker compose up -d --build
+# Then create your dashboard login:
+#   docker compose exec web python manage.py createsuperuser
+#
+# This serves plain HTTP on :80. Put a TLS terminator (certbot/Caddy/Cloudflare)
+# in front for HTTPS — the API key travels in a header, so HTTPS is required.
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: freefire
+      POSTGRES_USER: freefire
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-changeme}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U freefire"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+
+  web:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    restart: unless-stopped
+    env_file: ../.env.production
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_started
+    volumes:
+      - static:/app/staticfiles
+    expose:
+      - "8001"
+
+  nginx:
+    image: nginx:alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+    volumes:
+      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - static:/static:ro
+    depends_on:
+      - web
+
+volumes:
+  pgdata: {}
+  static: {}

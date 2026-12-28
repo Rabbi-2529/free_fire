@@ -1,0 +1,4 @@
+# Production-only dependencies (installed on top of requirements.txt).
+psycopg2-binary      # PostgreSQL driver
+channels-redis       # Redis channel layer for real-time across processes
+daphne               # ASGI server (HTTP + WebSocket)

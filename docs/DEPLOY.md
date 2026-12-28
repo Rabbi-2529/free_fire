@@ -2,6 +2,27 @@
 
 The phone needs a **public HTTPS** endpoint, and the live dashboard needs **ASGI**.
 
+## Option A — Docker Compose (turnkey)
+
+Everything (Postgres + Redis + Daphne + Nginx) in one stack. Files live in `deploy/`.
+
+```bash
+cp deploy/.env.production.example .env.production   # then edit SECRET_KEY, ALLOWED_HOSTS, DB_PASSWORD
+cd deploy
+docker compose up -d --build
+docker compose exec web python manage.py createsuperuser   # your dashboard login
+```
+
+The stack serves **plain HTTP on :80** — put a TLS terminator in front
+(certbot on a host Nginx, Caddy, or Cloudflare). HTTPS is required: the device
+API key travels in a header.
+
+- `migrate`, `seed_rules`, `collectstatic` run automatically on container start.
+- Scale/real-time works out of the box (Redis channel layer).
+- Logs: `docker compose logs -f web`
+
+## Option B — VPS (systemd + Nginx)
+
 ## 1. Server prep
 
 ```bash
@@ -33,7 +54,8 @@ python manage.py createsuperuser
 ```bash
 daphne -b 127.0.0.1 -p 8001 config.asgi:application
 ```
-Put it behind systemd so it restarts on boot (same pattern as your other Django apps).
+Put it behind systemd so it restarts on boot — a ready-made unit is at
+`deploy/systemd/freefire-daphne.service` (copy to `/etc/systemd/system/`).
 
 ## 3. Nginx + HTTPS
 
