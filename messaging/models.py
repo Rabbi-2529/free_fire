@@ -94,15 +94,27 @@ class RedeemOrder(models.Model):
         ("failed", "Failed"),
         ("cancelled", "Cancelled"),
     ]
+    REGION_CHOICES = [
+        ("dz", "Algeria"),
+        ("sg", "Singapore"),
+    ]
     PAYMENT_CHOICES = [
+        # Algeria (shop2game) — carrier billing
         ("ooredoo", "Ooredoo"),
         ("djezzy", "Djezzy"),
         ("mobilis", "Mobilis"),
+        # Singapore (garena.sg)
+        ("shopeepay", "ShopeePay"),
+        ("garena_shells", "Garena Shells"),
+        ("paypal", "PayPal"),
+        ("visa_mc", "Visa / Mastercard"),
+        ("razer_gold", "Razer Gold Wallet"),
     ]
 
     owner = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="redeem_orders"
     )
+    region = models.CharField(max_length=4, choices=REGION_CHOICES, default="dz")
     player_id = models.CharField(max_length=32, db_index=True, help_text="Free Fire player ID")
     player_name = models.CharField(max_length=80, blank=True, help_text="In-game nickname (confirm on shop2game)")
     pack = models.CharField(max_length=60, blank=True, help_text="e.g. Diamond 100")

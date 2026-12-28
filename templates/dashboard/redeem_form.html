@@ -6,6 +6,16 @@
 <form method="post">
   {% csrf_token %}
   <div class="mb-3">
+    <label class="form-label">Region</label>
+    <select name="region" id="rg-region" class="form-select">
+      {% for val, label in region_choices %}
+        <option value="{{ val }}" {% if current_region == val %}selected{% endif %}>{{ label }}</option>
+      {% endfor %}
+    </select>
+    <div class="form-text">Packages and payment methods update to match the region.</div>
+  </div>
+
+  <div class="mb-3">
     <label class="form-label">Player ID <span class="text-danger">*</span></label>
     <input name="player_id" class="form-control form-control-lg" value="{{ order.player_id|default:'' }}"
            placeholder="e.g. 123456789" required autofocus>
@@ -15,33 +25,20 @@
   <div class="mb-3">
     <label class="form-label">Player name</label>
     <input name="player_name" class="form-control" value="{{ order.player_name|default:'' }}"
-           placeholder="in-game nickname from shop2game">
-    <div class="form-text">Enter the ID on shop2game to see the nickname, then paste it here to confirm the right account.</div>
+           placeholder="in-game nickname from the top-up site">
+    <div class="form-text">Enter the ID on the top-up site to see the nickname, then paste it here to confirm the right account.</div>
   </div>
 
   <div class="row mb-3">
     <div class="col"><label class="form-label">Package</label>
-      <select name="pack" class="form-select">
-        <option value="">— select —</option>
-        {% for p in packages %}
-          <option value="{{ p }}" {% if order.pack == p %}selected{% endif %}>{{ p }}</option>
-        {% endfor %}
-        {% if order.pack and order.pack not in packages %}
-          <option value="{{ order.pack }}" selected>{{ order.pack }}</option>
-        {% endif %}
-      </select></div>
+      <select name="pack" id="rg-pack" class="form-select" data-selected="{{ order.pack|default:'' }}"></select></div>
     <div class="col"><label class="form-label">Amount</label>
       <input name="amount" class="form-control" value="{{ order.amount|default:'' }}" placeholder="US$5"></div>
   </div>
 
   <div class="row mb-3">
     <div class="col"><label class="form-label">Payment method</label>
-      <select name="payment_method" class="form-select">
-        <option value="">—</option>
-        {% for val, label in payment_choices %}
-          <option value="{{ val }}" {% if order.payment_method == val %}selected{% endif %}>{{ label }}</option>
-        {% endfor %}
-      </select></div>
+      <select name="payment_method" id="rg-payment" class="form-select" data-selected="{{ order.payment_method|default:'' }}"></select></div>
     <div class="col"><label class="form-label">Status</label>
       <select name="status" class="form-select">
         <option value="pending"   {% if order.status == "pending" or not order %}selected{% endif %}>Pending</option>
@@ -58,4 +55,46 @@
   <a href="{% url 'dashboard:redeem_list' %}" class="btn btn-link">Cancel</a>
 </form>
 </div></div>
+{{ regions|json_script:"rg-data" }}
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+  const REGIONS = JSON.parse(document.getElementById('rg-data').textContent);
+  const regionSel = document.getElementById('rg-region');
+  const packSel = document.getElementById('rg-pack');
+  const paySel = document.getElementById('rg-payment');
+
+  function fill(sel, items, placeholder, preselect) {
+    sel.innerHTML = '';
+    sel.appendChild(new Option(placeholder, ''));
+    let found = false;
+    items.forEach(function (it) {
+      // packages are strings; payments are [value, label]
+      const val = Array.isArray(it) ? it[0] : it;
+      const label = Array.isArray(it) ? it[1] : it;
+      const opt = new Option(label, val);
+      if (preselect && val === preselect) { opt.selected = true; found = true; }
+      sel.appendChild(opt);
+    });
+    // Keep a saved value that isn't in the current region's list (e.g. editing).
+    if (preselect && !found) {
+      const opt = new Option(preselect, preselect);
+      opt.selected = true;
+      sel.appendChild(opt);
+    }
+  }
+
+  function populate(region, keepSaved) {
+    const cfg = REGIONS[region] || REGIONS['dz'];
+    fill(packSel, cfg.packages, '— select —', keepSaved ? packSel.dataset.selected : '');
+    fill(paySel, cfg.payments, '—', keepSaved ? paySel.dataset.selected : '');
+  }
+
+  // Initial load keeps the saved pack/payment; changing region resets them.
+  populate(regionSel.value, true);
+  regionSel.addEventListener('change', function () { populate(regionSel.value, false); });
+})();
+</script>
 {% endblock %}

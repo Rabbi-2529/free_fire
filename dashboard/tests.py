@@ -59,26 +59,52 @@ class RedeemViewTests(TestCase):
         self.assertEqual(resp.status_code, 200)  # re-render, no redirect
         self.assertEqual(RedeemOrder.objects.count(), 0)
 
-    def test_form_exposes_packages_and_payment_choices(self):
+    def test_form_exposes_regions(self):
         resp = self.client.get(reverse("dashboard:redeem_create"))
-        self.assertIn("💎 100", resp.context["packages"])
-        self.assertIn("Booyah Pass", resp.context["packages"])
-        self.assertIn(("ooredoo", "Ooredoo"), resp.context["payment_choices"])
+        regions = resp.context["regions"]
+        self.assertIn("💎 100", regions["dz"]["packages"])
+        self.assertIn("Booyah Pass", regions["dz"]["packages"])
+        self.assertIn("💎 11,500", regions["sg"]["packages"])
+        self.assertIn(["ooredoo", "Ooredoo"], regions["dz"]["payments"])
+        self.assertIn(["paypal", "PayPal"], regions["sg"]["payments"])
+        self.assertEqual(resp.context["current_region"], "dz")
+
+    # --- region ---
+    def test_region_defaults_to_algeria(self):
+        self.client.post(reverse("dashboard:redeem_create"), {
+            "player_id": "700", "status": "pending",
+        })
+        self.assertEqual(RedeemOrder.objects.get(owner=self.user).region, "dz")
+
+    def test_region_singapore_accepted(self):
+        self.client.post(reverse("dashboard:redeem_create"), {
+            "player_id": "701", "region": "sg", "payment_method": "paypal", "status": "pending",
+        })
+        o = RedeemOrder.objects.get(owner=self.user)
+        self.assertEqual(o.region, "sg")
+        self.assertEqual(o.payment_method, "paypal")
+
+    def test_invalid_region_falls_back_to_algeria(self):
+        self.client.post(reverse("dashboard:redeem_create"), {
+            "player_id": "702", "region": "mars", "status": "pending",
+        })
+        self.assertEqual(RedeemOrder.objects.get(owner=self.user).region, "dz")
 
     # --- payment_method validation ---
     def test_invalid_payment_method_stored_blank(self):
         self.client.post(reverse("dashboard:redeem_create"), {
-            "player_id": "500", "payment_method": "paypal", "status": "pending",
+            "player_id": "500", "payment_method": "bitcoin", "status": "pending",
         })
         self.assertEqual(RedeemOrder.objects.get(owner=self.user).payment_method, "")
 
     def test_each_valid_payment_method_accepted(self):
-        for i, method in enumerate(["ooredoo", "djezzy", "mobilis"]):
+        methods = ["ooredoo", "djezzy", "mobilis", "shopeepay", "paypal", "visa_mc", "razer_gold"]
+        for i, method in enumerate(methods):
             self.client.post(reverse("dashboard:redeem_create"), {
                 "player_id": f"id{i}", "payment_method": method, "status": "pending",
             })
         stored = set(RedeemOrder.objects.values_list("payment_method", flat=True))
-        self.assertEqual(stored, {"ooredoo", "djezzy", "mobilis"})
+        self.assertEqual(stored, set(methods))
 
     # --- confirmed_at lifecycle ---
     def test_create_confirmed_sets_confirmed_at(self):

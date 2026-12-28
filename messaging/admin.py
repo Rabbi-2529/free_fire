@@ -31,7 +31,7 @@ class MessageAdmin(admin.ModelAdmin):
 
 @admin.register(RedeemOrder)
 class RedeemOrderAdmin(admin.ModelAdmin):
-    list_display = ("player_id", "player_name", "pack", "amount", "payment_method", "status", "owner", "created_at", "confirmed_at")
-    list_filter = ("status", "payment_method")
+    list_display = ("player_id", "player_name", "region", "pack", "amount", "payment_method", "status", "owner", "created_at", "confirmed_at")
+    list_filter = ("status", "region", "payment_method")
     search_fields = ("player_id", "player_name", "pack", "note")
     readonly_fields = ("created_at",)

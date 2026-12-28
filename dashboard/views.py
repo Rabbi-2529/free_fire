@@ -302,11 +302,28 @@ def reply_rule_delete(request, pk):
 
 
 # ---------------- Redeem orders ----------------
-# Real shop2game Free Fire (Algeria) options.
-REDEEM_PACKAGES = [
-    "💎 100", "💎 210", "💎 310", "💎 520", "💎 1,060", "💎 2,180", "💎 5,600",
-    "Weekly Subscription", "Monthly Subscription", "Booyah Pass",
-]
+# Region-specific Free Fire packages + payment methods (from the live sites).
+REDEEM_REGIONS = {
+    "dz": {
+        "label": "Algeria (shop2game)",
+        "packages": [
+            "💎 100", "💎 210", "💎 310", "💎 520", "💎 1,060", "💎 2,180", "💎 5,600",
+            "Weekly Subscription", "Monthly Subscription", "Booyah Pass",
+        ],
+        "payments": [["ooredoo", "Ooredoo"], ["djezzy", "Djezzy"], ["mobilis", "Mobilis"]],
+    },
+    "sg": {
+        "label": "Singapore (garena.sg)",
+        "packages": [
+            "💎 25", "💎 100", "💎 310", "💎 520", "💎 1,060", "💎 2,180", "💎 5,600", "💎 11,500",
+            "Weekly Membership", "Monthly Membership", "Weekly Lite",
+        ],
+        "payments": [
+            ["shopeepay", "ShopeePay"], ["garena_shells", "Garena Shells"],
+            ["paypal", "PayPal"], ["visa_mc", "Visa / Mastercard"], ["razer_gold", "Razer Gold Wallet"],
+        ],
+    },
+}
 
 
 @login_required
@@ -336,10 +353,12 @@ def redeem_edit(request, pk=None):
         data = request.POST
         player_id = (data.get("player_id") or "").strip()
         status = data.get("status") or "pending"
+        region = data.get("region") if data.get("region") in dict(RedeemOrder.REGION_CHOICES) else "dz"
         payment_method = data.get("payment_method") or ""
         if payment_method not in dict(RedeemOrder.PAYMENT_CHOICES):
             payment_method = ""
         values = dict(
+            region=region,
             player_id=player_id,
             player_name=(data.get("player_name") or "").strip(),
             pack=(data.get("pack") or "").strip(),
@@ -367,7 +386,12 @@ def redeem_edit(request, pk=None):
     return render(
         request,
         "dashboard/redeem_form.html",
-        {"order": order, "packages": REDEEM_PACKAGES, "payment_choices": RedeemOrder.PAYMENT_CHOICES},
+        {
+            "order": order,
+            "regions": REDEEM_REGIONS,
+            "region_choices": RedeemOrder.REGION_CHOICES,
+            "current_region": order.region if order else "dz",
+        },
     )
 
 
