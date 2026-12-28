@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import Message, Purchase, RedeemOrder, ReplyRule, SenderRule
+from .models import Message, PlayerLookup, Purchase, RedeemOrder, ReplyRule, SenderRule
 
 
 @admin.register(SenderRule)
@@ -43,3 +43,11 @@ class RedeemOrderAdmin(admin.ModelAdmin):
     list_filter = ("status", "region", "payment_method")
     search_fields = ("player_id", "player_name", "pack", "note")
     readonly_fields = ("created_at",)
+
+
+@admin.register(PlayerLookup)
+class PlayerLookupAdmin(admin.ModelAdmin):
+    list_display = ("player_id", "nickname", "region", "updated_at")
+    list_filter = ("region",)
+    search_fields = ("player_id", "nickname")
+    readonly_fields = ("updated_at",)

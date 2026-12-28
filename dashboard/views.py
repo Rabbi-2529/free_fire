@@ -1,7 +1,10 @@
 import io
 import json
+import subprocess
+import sys
 
 import qrcode
+from django.conf import settings
 from django.contrib.auth.decorators import login_required
 from django.db.models import Q
 from django.http import HttpResponse, JsonResponse
@@ -10,7 +13,14 @@ from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from devices.models import Device
-from messaging.models import Message, Purchase, RedeemOrder, ReplyRule, SenderRule
+from messaging.models import (
+    Message,
+    PlayerLookup,
+    Purchase,
+    RedeemOrder,
+    ReplyRule,
+    SenderRule,
+)
 
 
 def _owned_device(request, device_id):
@@ -401,6 +411,13 @@ def redeem_edit(request, pk=None):
                 if status == "confirmed":
                     order.confirmed_at = timezone.now()
                 order.save()
+            # Remember a confirmed nickname so future look-ups for this ID are
+            # instant (and survive the top-up site's bot-protection).
+            if player_id and values["player_name"]:
+                PlayerLookup.objects.update_or_create(
+                    player_id=player_id,
+                    defaults={"region": region, "nickname": values["player_name"]},
+                )
             return redirect("dashboard:redeem_list")
     return render(
         request,
@@ -412,6 +429,70 @@ def redeem_edit(request, pk=None):
             "current_region": order.region if order else "dz",
         },
     )
+
+
+def _run_ff_lookup(player_id, region, timeout=40):
+    """Run the best-effort nickname lookup in a subprocess.
+
+    Isolating Playwright in its own process keeps its sync API away from the
+    ASGI event loop and contains any browser crash. Returns the parsed JSON.
+    """
+    try:
+        proc = subprocess.run(
+            [sys.executable, "-m", "messaging.ff_lookup", player_id, region],
+            capture_output=True, text=True, timeout=timeout, cwd=str(settings.BASE_DIR),
+        )
+    except subprocess.TimeoutExpired:
+        return {"ok": False, "error": "timeout", "detail": "lookup timed out"}
+    except Exception as exc:  # pragma: no cover - defensive
+        return {"ok": False, "error": "error", "detail": str(exc)}
+    for line in reversed((proc.stdout or "").splitlines()):
+        line = line.strip()
+        if line.startswith("{"):
+            try:
+                return json.loads(line)
+            except ValueError:
+                pass
+    return {"ok": False, "error": "error", "detail": (proc.stderr or "")[:200]}
+
+
+@login_required
+@require_POST
+def redeem_lookup(request):
+    """Resolve a Free Fire nickname for a player ID.
+
+    Checks the local cache first (instant), then makes a single best-effort
+    live attempt against the top-up site. The site is bot-protected, so a live
+    attempt often returns {"error": "captcha"} and the caller falls back to
+    opening the site for a human — this never promises success.
+    """
+    player_id = (request.POST.get("player_id") or "").strip()
+    region = request.POST.get("region") or "dz"
+    if not player_id.isdigit():
+        return JsonResponse(
+            {"ok": False, "error": "invalid", "detail": "numeric player id required"},
+            status=400,
+        )
+
+    cached = PlayerLookup.objects.filter(player_id=player_id).first()
+    if cached and cached.nickname:
+        return JsonResponse(
+            {"ok": True, "nickname": cached.nickname, "img_url": cached.img_url, "source": "cache"}
+        )
+
+    result = _run_ff_lookup(player_id, region)
+    if result.get("ok") and result.get("nickname"):
+        PlayerLookup.objects.update_or_create(
+            player_id=player_id,
+            defaults={
+                "region": region,
+                "nickname": result["nickname"],
+                "open_id": result.get("open_id", "") or "",
+                "img_url": result.get("img_url", "") or "",
+            },
+        )
+        result["source"] = "live"
+    return JsonResponse(result)
 
 
 @login_required

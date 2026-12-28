@@ -221,3 +221,25 @@ class Message(models.Model):
 
     def __str__(self):
         return f"{self.sender}: {self.body[:40]}"
+
+
+class PlayerLookup(models.Model):
+    """
+    Cache of Free Fire player-ID -> nickname lookups read from the top-up site.
+
+    The top-up site (shop2game) is protected by DataDome, so an automated
+    lookup only sometimes succeeds. Whatever we do manage to resolve is
+    stored here so repeat lookups are instant and survive later blocks.
+    """
+    player_id = models.CharField(max_length=32, unique=True, db_index=True)
+    region = models.CharField(max_length=4, default="dz")
+    nickname = models.CharField(max_length=120)
+    open_id = models.CharField(max_length=64, blank=True)
+    img_url = models.URLField(max_length=300, blank=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-updated_at"]
+
+    def __str__(self):
+        return f"{self.player_id} -> {self.nickname}"

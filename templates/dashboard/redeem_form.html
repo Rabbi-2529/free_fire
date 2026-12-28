@@ -103,19 +103,50 @@
   populate(regionSel.value, true);
   regionSel.addEventListener('change', function () { populate(regionSel.value, false); });
 
-  // "Look up" — open the region's top-up site and copy the Player ID to paste in.
+  // "Look up" — try a background nickname lookup first; if the top-up site's
+  // bot-protection blocks it, fall back to opening the site to read it by hand.
   const lookupBtn = document.getElementById('rg-lookup');
   const playerInput = document.getElementById('rg-player-id');
+  const nameInput = document.querySelector('input[name="player_name"]');
   const hint = document.getElementById('rg-lookup-hint');
-  lookupBtn.addEventListener('click', function () {
+  const LOOKUP_URL = "{% url 'dashboard:redeem_lookup' %}";
+  const csrfField = document.querySelector('[name="csrfmiddlewaretoken"]');
+  const CSRF = csrfField ? csrfField.value : '';
+
+  function openSite(id) {
     const cfg = REGIONS[regionSel.value] || REGIONS['dz'];
-    const id = (playerInput.value || '').trim();
     if (id && navigator.clipboard) {
-      navigator.clipboard.writeText(id).then(function () {
-        hint.innerHTML = 'Player ID <strong>' + id + '</strong> copied — paste it on the site, then copy the nickname back into <strong>Player name</strong>.';
-      }).catch(function () {});
+      navigator.clipboard.writeText(id).catch(function () {});
     }
+    hint.textContent = "Couldn't read it automatically — opening the site; copy the nickname into Player name.";
     window.open(cfg.url, '_blank', 'noopener');
+  }
+
+  lookupBtn.addEventListener('click', function () {
+    const id = (playerInput.value || '').trim();
+    if (!id) { playerInput.focus(); return; }
+    const original = lookupBtn.innerHTML;
+    lookupBtn.disabled = true;
+    lookupBtn.textContent = 'Looking up…';
+    hint.textContent = 'Looking up the nickname…';
+    fetch(LOOKUP_URL, {
+      method: 'POST',
+      headers: { 'X-CSRFToken': CSRF, 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ player_id: id, region: regionSel.value }).toString(),
+    }).then(function (r) { return r.json(); }).then(function (data) {
+      if (data && data.ok && data.nickname) {
+        if (nameInput) nameInput.value = data.nickname;   // .value = no HTML injection
+        hint.textContent = 'Found nickname "' + data.nickname + '"'
+          + (data.source === 'cache' ? ' (from your saved lookups).' : ' (looked up live).');
+      } else {
+        openSite(id);   // captcha / not found — fall back to the manual flow
+      }
+    }).catch(function () {
+      openSite(id);
+    }).finally(function () {
+      lookupBtn.disabled = false;
+      lookupBtn.innerHTML = original;
+    });
   });
 
   // "Redeem" — save the pending order AND launch the top-up in one click.
