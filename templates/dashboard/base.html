@@ -31,7 +31,9 @@
       {% url 'dashboard:message_list' as u_msg %}
       {% url 'dashboard:rule_list' as u_rule %}
       {% url 'dashboard:reply_rule_list' as u_reply %}
+      {% url 'dashboard:redeem_list' as u_redeem %}
       <a href="{{ u_home }}" class="{% if request.path == u_home %}active{% endif %}"><i class="bi bi-speedometer2"></i> Dashboard</a>
+      <a href="{{ u_redeem }}" class="{% if request.path == u_redeem %}active{% endif %}"><i class="bi bi-gem"></i> Redeem</a>
       <a href="{{ u_msg }}" class="{% if request.path == u_msg %}active{% endif %}"><i class="bi bi-chat-dots"></i> Messages</a>
       <a href="{{ u_dev }}" class="{% if request.path == u_dev %}active{% endif %}"><i class="bi bi-phone"></i> Devices</a>
       <a href="{{ u_rule }}" class="{% if request.path == u_rule %}active{% endif %}"><i class="bi bi-funnel"></i> Parse rules</a>

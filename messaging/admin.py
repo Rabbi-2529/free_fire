@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import Message, ReplyRule, SenderRule
+from .models import Message, RedeemOrder, ReplyRule, SenderRule
 
 
 @admin.register(SenderRule)
@@ -27,3 +27,11 @@ class MessageAdmin(admin.ModelAdmin):
     @admin.display(description="Body")
     def short_body(self, obj):
         return obj.body[:60]
+
+
+@admin.register(RedeemOrder)
+class RedeemOrderAdmin(admin.ModelAdmin):
+    list_display = ("player_id", "pack", "amount", "status", "device", "owner", "created_at", "confirmed_at")
+    list_filter = ("status", "device")
+    search_fields = ("player_id", "pack", "note")
+    readonly_fields = ("created_at",)

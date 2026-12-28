@@ -10,7 +10,7 @@ from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from devices.models import Device
-from messaging.models import Message, ReplyRule, SenderRule
+from messaging.models import Message, RedeemOrder, ReplyRule, SenderRule
 
 
 def _owned_device(request, device_id):
@@ -299,3 +299,83 @@ def reply_rule_delete(request, pk):
     rule = get_object_or_404(ReplyRule, pk=pk, owner=request.user)
     rule.delete()
     return redirect("dashboard:reply_rule_list")
+
+
+# ---------------- Redeem orders ----------------
+@login_required
+def redeem_list(request):
+    orders = RedeemOrder.objects.filter(owner=request.user).select_related("device")
+    status = request.GET.get("status")
+    if status in dict(RedeemOrder.STATUS_CHOICES):
+        orders = orders.filter(status=status)
+    counts = {
+        "all": RedeemOrder.objects.filter(owner=request.user).count(),
+        "pending": RedeemOrder.objects.filter(owner=request.user, status="pending").count(),
+        "confirmed": RedeemOrder.objects.filter(owner=request.user, status="confirmed").count(),
+    }
+    return render(
+        request,
+        "dashboard/redeem_list.html",
+        {"orders": orders, "counts": counts, "active_status": status or "all"},
+    )
+
+
+@login_required
+def redeem_edit(request, pk=None):
+    order = None
+    if pk:
+        order = get_object_or_404(RedeemOrder, pk=pk, owner=request.user)
+    devices = Device.objects.filter(owner=request.user)
+    if request.method == "POST":
+        data = request.POST
+        player_id = (data.get("player_id") or "").strip()
+        device = None
+        dev_id = data.get("device")
+        if dev_id:
+            device = Device.objects.filter(device_id=dev_id, owner=request.user).first()
+        status = data.get("status") or "pending"
+        values = dict(
+            player_id=player_id,
+            pack=(data.get("pack") or "").strip(),
+            amount=(data.get("amount") or "").strip(),
+            note=(data.get("note") or "").strip(),
+            device=device,
+            status=status,
+        )
+        if player_id:
+            if order:
+                was_confirmed = order.status == "confirmed"
+                for k, v in values.items():
+                    setattr(order, k, v)
+                if status == "confirmed" and not was_confirmed:
+                    order.confirmed_at = timezone.now()
+                elif status != "confirmed":
+                    order.confirmed_at = None
+                order.save()
+            else:
+                order = RedeemOrder(owner=request.user, **values)
+                if status == "confirmed":
+                    order.confirmed_at = timezone.now()
+                order.save()
+            return redirect("dashboard:redeem_list")
+    return render(request, "dashboard/redeem_form.html", {"order": order, "devices": devices})
+
+
+@login_required
+@require_POST
+def redeem_set_status(request, pk):
+    order = get_object_or_404(RedeemOrder, pk=pk, owner=request.user)
+    status = request.POST.get("status")
+    if status in dict(RedeemOrder.STATUS_CHOICES):
+        order.status = status
+        order.confirmed_at = timezone.now() if status == "confirmed" else None
+        order.save(update_fields=["status", "confirmed_at"])
+    return redirect("dashboard:redeem_list")
+
+
+@login_required
+@require_POST
+def redeem_delete(request, pk):
+    order = get_object_or_404(RedeemOrder, pk=pk, owner=request.user)
+    order.delete()
+    return redirect("dashboard:redeem_list")

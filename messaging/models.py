@@ -80,6 +80,43 @@ class ReplyRule(models.Model):
         return f"{self.label} ({self.sender_contains or 'any'})"
 
 
+class RedeemOrder(models.Model):
+    """
+    A Free Fire / shop2game redeem order, keyed by the player's game ID.
+
+    The operator enters the Player ID + pack here, then does the top-up on
+    shop2game; the carrier-billing confirmation SMS is handled automatically
+    by the auto-reply rules. This page is the order log / tracker.
+    """
+    STATUS_CHOICES = [
+        ("pending", "Pending"),
+        ("confirmed", "Confirmed"),
+        ("failed", "Failed"),
+        ("cancelled", "Cancelled"),
+    ]
+
+    owner = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="redeem_orders"
+    )
+    player_id = models.CharField(max_length=32, db_index=True, help_text="Free Fire player ID")
+    pack = models.CharField(max_length=60, blank=True, help_text="e.g. Diamond 100")
+    amount = models.CharField(max_length=30, blank=True, help_text="Price paid, e.g. US$1")
+    device = models.ForeignKey(
+        Device, on_delete=models.SET_NULL, null=True, blank=True, related_name="redeem_orders",
+        help_text="Phone/SIM used for the top-up",
+    )
+    status = models.CharField(max_length=10, choices=STATUS_CHOICES, default="pending", db_index=True)
+    note = models.CharField(max_length=200, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    confirmed_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"{self.player_id} – {self.pack or 'redeem'} ({self.status})"
+
+
 class Message(models.Model):
     CATEGORY_CHOICES = [
         ("otp", "OTP code"),

@@ -34,6 +34,13 @@ urlpatterns = [
     path("rules/<int:pk>/edit/", views.rule_edit, name="rule_edit"),
     path("rules/<int:pk>/delete/", views.rule_delete, name="rule_delete"),
 
+    # Redeem orders
+    path("redeem/", views.redeem_list, name="redeem_list"),
+    path("redeem/new/", views.redeem_edit, name="redeem_create"),
+    path("redeem/<int:pk>/edit/", views.redeem_edit, name="redeem_edit"),
+    path("redeem/<int:pk>/status/", views.redeem_set_status, name="redeem_set_status"),
+    path("redeem/<int:pk>/delete/", views.redeem_delete, name="redeem_delete"),
+
     # Auto-reply rules
     path("reply-rules/", views.reply_rule_list, name="reply_rule_list"),
     path("reply-rules/new/", views.reply_rule_edit, name="reply_rule_create"),

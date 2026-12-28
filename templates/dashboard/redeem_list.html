@@ -1,0 +1,65 @@
+{% extends "dashboard/base.html" %}
+{% block title %}Redeem · Free Fire Redeem{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h3 class="mb-0"><i class="bi bi-gem"></i> Redeem orders</h3>
+  <a href="{% url 'dashboard:redeem_create' %}" class="btn btn-primary"><i class="bi bi-plus-lg"></i> New redeem</a>
+</div>
+
+<p class="text-muted small">Enter the customer's <strong>Free Fire Player ID</strong> and the pack, then do the
+top-up on shop2game. The carrier confirmation SMS (e.g. <code>FF100</code>) is handled automatically by
+your <a href="{% url 'dashboard:reply_rule_list' %}">Auto-reply</a> rules — come back here to mark the order confirmed.</p>
+
+<div class="mb-3">
+  <a href="{% url 'dashboard:redeem_list' %}" class="btn btn-sm {% if active_status == 'all' %}btn-dark{% else %}btn-outline-dark{% endif %}">All <span class="badge bg-light text-dark">{{ counts.all }}</span></a>
+  <a href="?status=pending" class="btn btn-sm {% if active_status == 'pending' %}btn-warning{% else %}btn-outline-warning{% endif %}">Pending <span class="badge bg-light text-dark">{{ counts.pending }}</span></a>
+  <a href="?status=confirmed" class="btn btn-sm {% if active_status == 'confirmed' %}btn-success{% else %}btn-outline-success{% endif %}">Confirmed <span class="badge bg-light text-dark">{{ counts.confirmed }}</span></a>
+</div>
+
+<div class="card stat-card"><div class="table-responsive">
+<table id="tbl" class="table table-hover mb-0 align-middle">
+  <thead class="table-light"><tr>
+    <th>Player ID</th><th>Pack</th><th>Amount</th><th>Device</th><th>Status</th><th>Created</th><th></th>
+  </tr></thead>
+  <tbody>
+  {% for o in orders %}
+    <tr>
+      <td><code class="otp">{{ o.player_id }}</code></td>
+      <td>{{ o.pack|default:"—" }}</td>
+      <td>{{ o.amount|default:"—" }}</td>
+      <td class="small">{{ o.device.name|default:"—" }}</td>
+      <td>
+        {% if o.status == "confirmed" %}<span class="badge bg-success">Confirmed</span>
+        {% elif o.status == "pending" %}<span class="badge bg-warning text-dark">Pending</span>
+        {% elif o.status == "failed" %}<span class="badge bg-danger">Failed</span>
+        {% else %}<span class="badge bg-secondary">Cancelled</span>{% endif %}
+      </td>
+      <td class="small text-nowrap">{{ o.created_at|date:"Y-m-d H:i" }}</td>
+      <td class="text-nowrap">
+        {% if o.status != "confirmed" %}
+        <form method="post" action="{% url 'dashboard:redeem_set_status' o.pk %}" class="d-inline">{% csrf_token %}
+          <input type="hidden" name="status" value="confirmed">
+          <button class="btn btn-sm btn-outline-success" title="Mark confirmed"><i class="bi bi-check-lg"></i></button></form>
+        {% endif %}
+        <a href="{% url 'dashboard:redeem_edit' o.pk %}" class="btn btn-sm btn-outline-secondary">Edit</a>
+        <form method="post" action="{% url 'dashboard:redeem_delete' o.pk %}" class="d-inline" onsubmit="return confirm('Delete this redeem order?');">{% csrf_token %}
+          <button class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i></button></form>
+      </td>
+    </tr>
+  {% empty %}
+    <tr><td colspan="7" class="text-center text-muted py-4">No redeem orders yet. Click <strong>New redeem</strong> and enter a Player ID.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div></div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  $(function () {
+    if ($('#tbl tbody tr').length && !$('#tbl tbody tr td[colspan]').length) {
+      $('#tbl').DataTable({ order: [[5, 'desc']], pageLength: 25, columnDefs: [{ orderable: false, targets: 6 }] });
+    }
+  });
+</script>
+{% endblock %}
