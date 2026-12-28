@@ -302,6 +302,13 @@ def reply_rule_delete(request, pk):
 
 
 # ---------------- Redeem orders ----------------
+# Real shop2game Free Fire (Algeria) options.
+REDEEM_PACKAGES = [
+    "💎 100", "💎 210", "💎 310", "💎 520", "💎 1,060", "💎 2,180", "💎 5,600",
+    "Weekly Subscription", "Monthly Subscription", "Booyah Pass",
+]
+
+
 @login_required
 def redeem_list(request):
     orders = RedeemOrder.objects.filter(owner=request.user).select_related("device")
@@ -336,6 +343,7 @@ def redeem_edit(request, pk=None):
         status = data.get("status") or "pending"
         values = dict(
             player_id=player_id,
+            player_name=(data.get("player_name") or "").strip(),
             pack=(data.get("pack") or "").strip(),
             amount=(data.get("amount") or "").strip(),
             note=(data.get("note") or "").strip(),
@@ -358,7 +366,11 @@ def redeem_edit(request, pk=None):
                     order.confirmed_at = timezone.now()
                 order.save()
             return redirect("dashboard:redeem_list")
-    return render(request, "dashboard/redeem_form.html", {"order": order, "devices": devices})
+    return render(
+        request,
+        "dashboard/redeem_form.html",
+        {"order": order, "devices": devices, "packages": REDEEM_PACKAGES},
+    )
 
 
 @login_required

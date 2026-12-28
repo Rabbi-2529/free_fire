@@ -99,6 +99,7 @@ class RedeemOrder(models.Model):
         settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="redeem_orders"
     )
     player_id = models.CharField(max_length=32, db_index=True, help_text="Free Fire player ID")
+    player_name = models.CharField(max_length=80, blank=True, help_text="In-game nickname (confirm on shop2game)")
     pack = models.CharField(max_length=60, blank=True, help_text="e.g. Diamond 100")
     amount = models.CharField(max_length=30, blank=True, help_text="Price paid, e.g. US$1")
     device = models.ForeignKey(

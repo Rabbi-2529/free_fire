@@ -19,12 +19,12 @@ your <a href="{% url 'dashboard:reply_rule_list' %}">Auto-reply</a> rules — co
 <div class="card stat-card"><div class="table-responsive">
 <table id="tbl" class="table table-hover mb-0 align-middle">
   <thead class="table-light"><tr>
-    <th>Player ID</th><th>Pack</th><th>Amount</th><th>Device</th><th>Status</th><th>Created</th><th></th>
+    <th>Player ID</th><th>Package</th><th>Amount</th><th>Device</th><th>Status</th><th>Created</th><th></th>
   </tr></thead>
   <tbody>
   {% for o in orders %}
     <tr>
-      <td><code class="otp">{{ o.player_id }}</code></td>
+      <td><code class="otp">{{ o.player_id }}</code>{% if o.player_name %}<br><span class="small text-muted">{{ o.player_name }}</span>{% endif %}</td>
       <td>{{ o.pack|default:"—" }}</td>
       <td>{{ o.amount|default:"—" }}</td>
       <td class="small">{{ o.device.name|default:"—" }}</td>

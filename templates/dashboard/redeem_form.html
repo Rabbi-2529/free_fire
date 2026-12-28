@@ -12,11 +12,26 @@
     <div class="form-text">The customer's Free Fire player ID (shown in-game under the avatar).</div>
   </div>
 
+  <div class="mb-3">
+    <label class="form-label">Player name</label>
+    <input name="player_name" class="form-control" value="{{ order.player_name|default:'' }}"
+           placeholder="in-game nickname from shop2game">
+    <div class="form-text">Enter the ID on shop2game to see the nickname, then paste it here to confirm the right account.</div>
+  </div>
+
   <div class="row mb-3">
-    <div class="col"><label class="form-label">Pack</label>
-      <input name="pack" class="form-control" value="{{ order.pack|default:'' }}" placeholder="Diamond 100"></div>
+    <div class="col"><label class="form-label">Package</label>
+      <select name="pack" class="form-select">
+        <option value="">— select —</option>
+        {% for p in packages %}
+          <option value="{{ p }}" {% if order.pack == p %}selected{% endif %}>{{ p }}</option>
+        {% endfor %}
+        {% if order.pack and order.pack not in packages %}
+          <option value="{{ order.pack }}" selected>{{ order.pack }}</option>
+        {% endif %}
+      </select></div>
     <div class="col"><label class="form-label">Amount</label>
-      <input name="amount" class="form-control" value="{{ order.amount|default:'' }}" placeholder="US$1"></div>
+      <input name="amount" class="form-control" value="{{ order.amount|default:'' }}" placeholder="US$5"></div>
   </div>
 
   <div class="row mb-3">
