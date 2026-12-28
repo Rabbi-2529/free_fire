@@ -2,10 +2,13 @@ import io
 import json
 import subprocess
 import sys
+from concurrent.futures import ThreadPoolExecutor
+from datetime import timedelta
 
 import qrcode
 from django.conf import settings
 from django.contrib.auth.decorators import login_required
+from django.db import close_old_connections
 from django.db.models import Q
 from django.http import HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
@@ -14,6 +17,7 @@ from django.views.decorators.http import require_POST
 
 from devices.models import Device
 from messaging.models import (
+    LookupJob,
     Message,
     PlayerLookup,
     Purchase,
@@ -431,6 +435,13 @@ def redeem_edit(request, pk=None):
     )
 
 
+# Background worker for nickname look-ups. Running off the request thread
+# keeps web workers free while a headless browser (seconds) does its thing.
+# A small bounded pool reuses the existing process — no Celery, no extra
+# worker process to run. Delivery is by polling redeem_lookup_status.
+_LOOKUP_POOL = ThreadPoolExecutor(max_workers=2, thread_name_prefix="ff-lookup")
+
+
 def _run_ff_lookup(player_id, region, timeout=40):
     """Run the best-effort nickname lookup in a subprocess.
 
@@ -456,43 +467,96 @@ def _run_ff_lookup(player_id, region, timeout=40):
     return {"ok": False, "error": "error", "detail": (proc.stderr or "")[:200]}
 
 
+def _run_lookup_job(job_id):
+    """Background task: resolve a LookupJob and record the outcome.
+
+    Runs in a worker thread, so it opens and closes its own DB connection.
+    """
+    try:
+        job = LookupJob.objects.get(pk=job_id)
+    except LookupJob.DoesNotExist:
+        return
+    try:
+        result = _run_ff_lookup(job.player_id, job.region)
+        if result.get("ok") and result.get("nickname"):
+            PlayerLookup.objects.update_or_create(
+                player_id=job.player_id,
+                defaults={
+                    "region": job.region,
+                    "nickname": result["nickname"],
+                    "open_id": result.get("open_id", "") or "",
+                    "img_url": result.get("img_url", "") or "",
+                },
+            )
+            job.status, job.nickname, job.error = "done", result["nickname"], ""
+        else:
+            job.status, job.error = "failed", (result.get("error") or "error")[:40]
+        job.save(update_fields=["status", "nickname", "error", "updated_at"])
+    finally:
+        close_old_connections()
+
+
+def _enqueue_lookup(job):
+    """Submit a job to the background pool (patched out in tests)."""
+    _LOOKUP_POOL.submit(_run_lookup_job, job.id)
+
+
 @login_required
 @require_POST
 def redeem_lookup(request):
-    """Resolve a Free Fire nickname for a player ID.
+    """Start (or reuse) a nickname look-up for a player ID.
 
-    Checks the local cache first (instant), then makes a single best-effort
-    live attempt against the top-up site. The site is bot-protected, so a live
-    attempt often returns {"error": "captcha"} and the caller falls back to
-    opening the site for a human — this never promises success.
+    Returns immediately: 'done' straight away on a cache hit, otherwise
+    'pending' with a job id — the page then polls redeem_lookup_status. The
+    top-up site is bot-protected, so a live attempt often ends 'failed'
+    (captcha) and the page just leaves the already-opened site for a human.
     """
     player_id = (request.POST.get("player_id") or "").strip()
     region = request.POST.get("region") or "dz"
     if not player_id.isdigit():
         return JsonResponse(
-            {"ok": False, "error": "invalid", "detail": "numeric player id required"},
-            status=400,
+            {"ok": False, "status": "error", "error": "invalid"}, status=400
         )
 
     cached = PlayerLookup.objects.filter(player_id=player_id).first()
     if cached and cached.nickname:
         return JsonResponse(
-            {"ok": True, "nickname": cached.nickname, "img_url": cached.img_url, "source": "cache"}
+            {"ok": True, "status": "done", "nickname": cached.nickname,
+             "img_url": cached.img_url, "source": "cache"}
         )
 
-    result = _run_ff_lookup(player_id, region)
-    if result.get("ok") and result.get("nickname"):
-        PlayerLookup.objects.update_or_create(
-            player_id=player_id,
-            defaults={
-                "region": region,
-                "nickname": result["nickname"],
-                "open_id": result.get("open_id", "") or "",
-                "img_url": result.get("img_url", "") or "",
-            },
-        )
-        result["source"] = "live"
-    return JsonResponse(result)
+    # Reuse a recent pending job for this user+id instead of launching another
+    # browser on an impatient double-click.
+    recent = timezone.now() - timedelta(seconds=60)
+    job = LookupJob.objects.filter(
+        owner=request.user, player_id=player_id, status="pending", created_at__gte=recent
+    ).first()
+    if job is None:
+        job = LookupJob.objects.create(owner=request.user, player_id=player_id, region=region)
+        _enqueue_lookup(job)
+    return JsonResponse({"ok": True, "status": "pending", "job_id": job.id})
+
+
+@login_required
+def redeem_lookup_status(request):
+    """Poll target: current state of a look-up for this user + player id."""
+    player_id = (request.GET.get("player_id") or "").strip()
+    job_id = request.GET.get("job_id")
+    qs = LookupJob.objects.filter(owner=request.user, player_id=player_id)
+    if job_id:
+        qs = qs.filter(pk=job_id)
+    job = qs.first()
+    if job is None:
+        cached = PlayerLookup.objects.filter(player_id=player_id).first()
+        if cached and cached.nickname:
+            return JsonResponse({"ok": True, "status": "done", "nickname": cached.nickname, "source": "cache"})
+        return JsonResponse({"ok": False, "status": "unknown"})
+    data = {"ok": job.status != "failed", "status": job.status}
+    if job.status == "done":
+        data["nickname"] = job.nickname
+    elif job.status == "failed":
+        data["error"] = job.error
+    return JsonResponse(data)
 
 
 @login_required

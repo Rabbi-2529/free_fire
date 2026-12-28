@@ -41,6 +41,7 @@ urlpatterns = [
     path("redeem/", views.redeem_list, name="redeem_list"),
     path("redeem/new/", views.redeem_edit, name="redeem_create"),
     path("redeem/lookup/", views.redeem_lookup, name="redeem_lookup"),
+    path("redeem/lookup/status/", views.redeem_lookup_status, name="redeem_lookup_status"),
     path("redeem/<int:pk>/edit/", views.redeem_edit, name="redeem_edit"),
     path("redeem/<int:pk>/status/", views.redeem_set_status, name="redeem_set_status"),
     path("redeem/<int:pk>/delete/", views.redeem_delete, name="redeem_delete"),

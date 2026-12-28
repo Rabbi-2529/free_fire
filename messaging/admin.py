@@ -1,6 +1,14 @@
 from django.contrib import admin
 
-from .models import Message, PlayerLookup, Purchase, RedeemOrder, ReplyRule, SenderRule
+from .models import (
+    LookupJob,
+    Message,
+    PlayerLookup,
+    Purchase,
+    RedeemOrder,
+    ReplyRule,
+    SenderRule,
+)
 
 
 @admin.register(SenderRule)
@@ -51,3 +59,11 @@ class PlayerLookupAdmin(admin.ModelAdmin):
     list_filter = ("region",)
     search_fields = ("player_id", "nickname")
     readonly_fields = ("updated_at",)
+
+
+@admin.register(LookupJob)
+class LookupJobAdmin(admin.ModelAdmin):
+    list_display = ("player_id", "status", "nickname", "error", "owner", "created_at")
+    list_filter = ("status", "region")
+    search_fields = ("player_id", "nickname")
+    readonly_fields = ("created_at", "updated_at")

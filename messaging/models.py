@@ -243,3 +243,30 @@ class PlayerLookup(models.Model):
 
     def __str__(self):
         return f"{self.player_id} -> {self.nickname}"
+
+
+class LookupJob(models.Model):
+    """
+    A queued nickname lookup, run off the request thread by a background
+    worker. The page polls its status until it is done or failed; on success
+    the nickname is also written to PlayerLookup (the permanent cache).
+    """
+    STATUS_CHOICES = [("pending", "Pending"), ("done", "Done"), ("failed", "Failed")]
+
+    owner = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="lookup_jobs"
+    )
+    player_id = models.CharField(max_length=32, db_index=True)
+    region = models.CharField(max_length=4, default="dz")
+    status = models.CharField(max_length=10, choices=STATUS_CHOICES, default="pending")
+    nickname = models.CharField(max_length=120, blank=True)
+    error = models.CharField(max_length=40, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        indexes = [models.Index(fields=["owner", "player_id", "-created_at"])]
+
+    def __str__(self):
+        return f"{self.player_id} [{self.status}]"

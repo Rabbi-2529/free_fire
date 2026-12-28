@@ -110,43 +110,84 @@
   const nameInput = document.querySelector('input[name="player_name"]');
   const hint = document.getElementById('rg-lookup-hint');
   const LOOKUP_URL = "{% url 'dashboard:redeem_lookup' %}";
+  const STATUS_URL = "{% url 'dashboard:redeem_lookup_status' %}";
   const csrfField = document.querySelector('[name="csrfmiddlewaretoken"]');
   const CSRF = csrfField ? csrfField.value : '';
 
-  function openSite(id) {
-    const cfg = REGIONS[regionSel.value] || REGIONS['dz'];
-    if (id && navigator.clipboard) {
-      navigator.clipboard.writeText(id).catch(function () {});
+  const LOOKUP_LABEL = 'Look up <i class="bi bi-box-arrow-up-right"></i>';
+
+  function setBusy(busy) {
+    lookupBtn.disabled = busy;
+    lookupBtn.innerHTML = busy
+      ? '<span class="spinner-border spinner-border-sm" role="status"></span> Looking up…'
+      : LOOKUP_LABEL;
+  }
+
+  function fillNickname(nick, cached) {
+    if (nameInput && !nameInput.value.trim()) {
+      nameInput.value = nick;   // .value = no HTML injection
     }
-    hint.textContent = "Couldn't read it automatically — opening the site; copy the nickname into Player name.";
-    window.open(cfg.url, '_blank', 'noopener');
+    hint.textContent = 'Nickname "' + nick + '"'
+      + (cached ? ' — filled in from your saved lookups.' : ' — fetched and filled in.');
+  }
+
+  // Automatic fetch couldn't get it (the site blocks headless lookups). Offer a
+  // manual link so the user opens the site themselves (a real click passes the
+  // bot-check and is readable); nothing opens unless they choose to.
+  function offerManualRead(id) {
+    hint.textContent = "Couldn't fetch it automatically — the top-up site blocks automated lookups. ";
+    const a = document.createElement('a');
+    a.href = '#';
+    a.textContent = 'Open the site to read the nickname';
+    a.addEventListener('click', function (e) {
+      e.preventDefault();
+      const cfg = REGIONS[regionSel.value] || REGIONS['dz'];
+      if (navigator.clipboard) { navigator.clipboard.writeText(id).catch(function () {}); }
+      window.open(cfg.url, '_blank', 'noopener');
+    });
+    hint.appendChild(a);
+  }
+
+  // Poll the status endpoint until the background lookup finishes.
+  function pollStatus(id) {
+    const deadline = Date.now() + 60000;   // give up after ~60s
+    (function tick() {
+      fetch(STATUS_URL + '?player_id=' + encodeURIComponent(id), {
+        headers: { 'X-Requested-With': 'XMLHttpRequest' },
+      }).then(function (r) { return r.json(); }).then(function (s) {
+        if (s && s.status === 'done' && s.nickname) {
+          setBusy(false); fillNickname(s.nickname, s.source === 'cache');
+        } else if (s && s.status === 'pending' && Date.now() < deadline) {
+          setTimeout(tick, 2000);
+        } else {
+          setBusy(false); offerManualRead(id);   // failed / timeout / unknown
+        }
+      }).catch(function () { setBusy(false); offerManualRead(id); });
+    })();
   }
 
   lookupBtn.addEventListener('click', function () {
     const id = (playerInput.value || '').trim();
     if (!id) { playerInput.focus(); return; }
-    const original = lookupBtn.innerHTML;
-    lookupBtn.disabled = true;
-    lookupBtn.textContent = 'Looking up…';
+
+    // Everything runs in the background — no tab opens. The name fills in when
+    // the lookup finishes (or a manual link appears if it can't be fetched).
+    setBusy(true);
     hint.textContent = 'Looking up the nickname…';
     fetch(LOOKUP_URL, {
       method: 'POST',
       headers: { 'X-CSRFToken': CSRF, 'Content-Type': 'application/x-www-form-urlencoded' },
       body: new URLSearchParams({ player_id: id, region: regionSel.value }).toString(),
     }).then(function (r) { return r.json(); }).then(function (data) {
-      if (data && data.ok && data.nickname) {
-        if (nameInput) nameInput.value = data.nickname;   // .value = no HTML injection
-        hint.textContent = 'Found nickname "' + data.nickname + '"'
-          + (data.source === 'cache' ? ' (from your saved lookups).' : ' (looked up live).');
+      if (!data || !data.ok) { setBusy(false); offerManualRead(id); return; }
+      if (data.status === 'done' && data.nickname) {
+        setBusy(false); fillNickname(data.nickname, data.source === 'cache');   // cache hit
+      } else if (data.status === 'pending') {
+        pollStatus(id);
       } else {
-        openSite(id);   // captcha / not found — fall back to the manual flow
+        setBusy(false); offerManualRead(id);
       }
-    }).catch(function () {
-      openSite(id);
-    }).finally(function () {
-      lookupBtn.disabled = false;
-      lookupBtn.innerHTML = original;
-    });
+    }).catch(function () { setBusy(false); offerManualRead(id); });
   });
 
   // "Redeem" — save the pending order AND launch the top-up in one click.
