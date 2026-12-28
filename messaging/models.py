@@ -134,6 +134,52 @@ class RedeemOrder(models.Model):
         return f"{self.player_id} – {self.pack or 'redeem'} ({self.status})"
 
 
+class Purchase(models.Model):
+    """
+    A real carrier-billing top-up, reconstructed automatically from the SMS flow:
+
+      1. "requested" – carrier asks to confirm ("...l'achat de Free Fire 100
+         Diamond ... en envoyant FF100 au 4003")
+      2. "replied"   – the app auto-sends the keyword (FF100) back
+      3. "success" / "failed" – carrier reports the result
+
+    No Player ID is ever in these SMS, so a Purchase is NOT tied to a
+    RedeemOrder; it is the live, real-time record of what the carrier actually
+    did. Populated by messaging.purchases from incoming/outgoing messages.
+    """
+    STATUS_CHOICES = [
+        ("requested", "Requested"),
+        ("replied", "Keyword sent"),
+        ("success", "Success"),
+        ("failed", "Failed"),
+    ]
+
+    owner = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="purchases",
+        null=True, blank=True,
+    )
+    device = models.ForeignKey(
+        Device, on_delete=models.SET_NULL, null=True, blank=True, related_name="purchases"
+    )
+    pack = models.CharField(max_length=100, blank=True, help_text="e.g. Free Fire 100 Diamond")
+    keyword = models.CharField(max_length=24, blank=True, help_text="Confirmation keyword, e.g. FF100")
+    sender = models.CharField(max_length=40, blank=True, help_text="Carrier shortcode, e.g. 4003")
+    status = models.CharField(max_length=10, choices=STATUS_CHOICES, default="requested", db_index=True)
+
+    requested_at = models.DateTimeField(null=True, blank=True)
+    replied_at = models.DateTimeField(null=True, blank=True)
+    completed_at = models.DateTimeField(null=True, blank=True, help_text="When success/failed arrived")
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        indexes = [models.Index(fields=["owner", "-created_at"])]
+
+    def __str__(self):
+        return f"{self.pack or self.keyword or 'purchase'} · {self.get_status_display()}"
+
+
 class Message(models.Model):
     CATEGORY_CHOICES = [
         ("otp", "OTP code"),

@@ -10,7 +10,7 @@ from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from devices.models import Device
-from messaging.models import Message, RedeemOrder, ReplyRule, SenderRule
+from messaging.models import Message, Purchase, RedeemOrder, ReplyRule, SenderRule
 
 
 def _owned_device(request, device_id):
@@ -37,6 +37,23 @@ def home(request):
         "recent": recent,
     }
     return render(request, "dashboard/home.html", ctx)
+
+
+# ---------------- Purchases (live, reconstructed from carrier SMS) ----------------
+@login_required
+def purchase_list(request):
+    purchases = Purchase.objects.filter(owner=request.user).select_related("device")
+    counts = {
+        "all": purchases.count(),
+        "success": purchases.filter(status="success").count(),
+        "open": purchases.filter(status__in=["requested", "replied"]).count(),
+        "failed": purchases.filter(status="failed").count(),
+    }
+    return render(
+        request,
+        "dashboard/purchase_list.html",
+        {"purchases": purchases[:200], "counts": counts},
+    )
 
 
 # ---------------- Devices ----------------

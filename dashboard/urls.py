@@ -11,6 +11,9 @@ urlpatterns = [
 
     path("", views.home, name="home"),
 
+    # Purchases (live, from carrier SMS)
+    path("purchases/", views.purchase_list, name="purchase_list"),
+
     # Devices
     path("devices/", views.device_list, name="device_list"),
     path("devices/new/", views.device_create, name="device_create"),

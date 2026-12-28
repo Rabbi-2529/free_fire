@@ -1,0 +1,110 @@
+{% extends "dashboard/base.html" %}
+{% block title %}Purchases · Free Fire Redeem{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h3 class="mb-0"><i class="bi bi-lightning-charge"></i> Live purchases</h3>
+  <span class="small text-muted"><span id="ws-dot" class="dot-offline">●</span> <span id="ws-state">connecting…</span></span>
+</div>
+<p class="text-muted small">Real purchases reconstructed from the carrier SMS flow
+  (<em>confirmer l'achat → envoie du mot-clé → succès</em>). Updates live, no refresh.</p>
+
+<div class="row g-3 mb-4">
+  <div class="col-6 col-md-3"><div class="card stat-card"><div class="card-body">
+    <div class="text-muted small">Total</div><div class="h3 mb-0" id="c-all">{{ counts.all }}</div></div></div></div>
+  <div class="col-6 col-md-3"><div class="card stat-card"><div class="card-body">
+    <div class="text-muted small">Success</div><div class="h3 mb-0 text-success" id="c-success">{{ counts.success }}</div></div></div></div>
+  <div class="col-6 col-md-3"><div class="card stat-card"><div class="card-body">
+    <div class="text-muted small">In progress</div><div class="h3 mb-0 text-info" id="c-open">{{ counts.open }}</div></div></div></div>
+  <div class="col-6 col-md-3"><div class="card stat-card"><div class="card-body">
+    <div class="text-muted small">Failed</div><div class="h3 mb-0 text-danger" id="c-failed">{{ counts.failed }}</div></div></div></div>
+</div>
+
+<div class="card stat-card">
+  <div class="table-responsive">
+    <table class="table table-sm table-hover mb-0 align-middle">
+      <thead class="table-light"><tr>
+        <th>Time</th><th>Device</th><th>Pack</th><th>Keyword</th><th>Carrier</th><th>Status</th>
+      </tr></thead>
+      <tbody id="rows">
+        {% for p in purchases %}
+        <tr data-id="{{ p.id }}">
+          <td class="small text-nowrap">{{ p.updated_at|date:"H:i" }}</td>
+          <td class="small">{{ p.device.name|default:"—" }}</td>
+          <td>{{ p.pack|default:"—" }}</td>
+          <td>{% if p.keyword %}<code>{{ p.keyword }}</code>{% else %}—{% endif %}</td>
+          <td class="small">{{ p.sender|default:"—" }}</td>
+          <td>
+            {% if p.status == "success" %}<span class="badge bg-success">Success</span>
+            {% elif p.status == "failed" %}<span class="badge bg-danger">Failed</span>
+            {% elif p.status == "replied" %}<span class="badge bg-info text-dark">Keyword sent</span>
+            {% else %}<span class="badge bg-secondary">Requested</span>{% endif %}
+          </td>
+        </tr>
+        {% empty %}
+        <tr id="empty-row"><td colspan="6" class="text-center text-muted py-4">
+          No purchases yet. They appear here automatically when a carrier confirmation SMS arrives.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+  const proto = location.protocol === "https:" ? "wss" : "ws";
+  const dot = document.getElementById("ws-dot");
+  const state = document.getElementById("ws-state");
+  const rows = document.getElementById("rows");
+  const PB = {requested:"bg-secondary", replied:"bg-info text-dark", success:"bg-success", failed:"bg-danger"};
+
+  function esc(s){ return (s||"").replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+  function time(iso){ return iso ? new Date(iso).toLocaleTimeString([], {hour:"2-digit", minute:"2-digit"}) : ""; }
+
+  function rowHTML(d) {
+    const kw = d.keyword ? `<code>${esc(d.keyword)}</code>` : "—";
+    const cls = PB[d.status] || "bg-secondary";
+    return `<td class="small text-nowrap">${time(d.updated_at)}</td>
+      <td class="small">${esc(d.device) || "—"}</td>
+      <td>${esc(d.pack) || "—"}</td>
+      <td>${kw}</td>
+      <td class="small">${esc(d.sender) || "—"}</td>
+      <td><span class="badge ${cls}">${esc(d.status_label || d.status)}</span></td>`;
+  }
+
+  function bump(id, delta){ const el = document.getElementById(id); if (el) el.textContent = Math.max(0, (parseInt(el.textContent,10)||0) + delta); }
+
+  function apply(d) {
+    const empty = document.getElementById("empty-row");
+    if (empty) empty.remove();
+    let tr = rows.querySelector(`tr[data-id="${d.id}"]`);
+    const prev = tr ? tr.dataset.status : null;
+    if (!tr) {
+      tr = document.createElement("tr");
+      tr.setAttribute("data-id", d.id);
+      rows.prepend(tr);
+      bump("c-all", 1);
+    }
+    tr.innerHTML = rowHTML(d);
+    tr.dataset.status = d.status;
+    // keep the counters roughly in sync as a purchase moves through states
+    const grp = s => (s === "success" ? "c-success" : s === "failed" ? "c-failed" : (s === "requested" || s === "replied") ? "c-open" : null);
+    if (prev !== d.status) { const o = grp(prev), n = grp(d.status); if (o) bump(o, -1); if (n) bump(n, 1); }
+    tr.classList.add("table-warning");
+    setTimeout(() => tr.classList.remove("table-warning"), 2500);
+  }
+
+  function connect() {
+    const ws = new WebSocket(`${proto}://${location.host}/ws/feed/`);
+    ws.onopen = () => { dot.className = "dot-online"; state.textContent = "live"; };
+    ws.onclose = () => { dot.className = "dot-offline"; state.textContent = "reconnecting…"; setTimeout(connect, 3000); };
+    ws.onmessage = (e) => {
+      const msg = JSON.parse(e.data);
+      if (msg.type === "purchase") apply(msg.data);
+    };
+  }
+  connect();
+})();
+</script>
+{% endblock %}

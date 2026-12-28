@@ -28,3 +28,26 @@ def broadcast_message(message):
         owner_group(message.device.owner_id),
         {"type": "message.new", "data": payload},
     )
+
+
+def broadcast_purchase(purchase):
+    layer = get_channel_layer()
+    if layer is None or purchase.owner_id is None:
+        return
+    payload = {
+        "id": purchase.id,
+        "pack": purchase.pack,
+        "keyword": purchase.keyword,
+        "sender": purchase.sender,
+        "status": purchase.status,
+        "status_label": purchase.get_status_display(),
+        "device": purchase.device.name if purchase.device else "",
+        "requested_at": purchase.requested_at.isoformat() if purchase.requested_at else None,
+        "replied_at": purchase.replied_at.isoformat() if purchase.replied_at else None,
+        "completed_at": purchase.completed_at.isoformat() if purchase.completed_at else None,
+        "updated_at": purchase.updated_at.isoformat() if purchase.updated_at else None,
+    }
+    async_to_sync(layer.group_send)(
+        owner_group(purchase.owner_id),
+        {"type": "purchase.update", "data": payload},
+    )

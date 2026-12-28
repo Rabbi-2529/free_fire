@@ -10,6 +10,7 @@ from devices.auth import DeviceAuthError, authenticate_device
 
 from .models import Message, ReplyRule, SenderRule
 from .parsing import evaluate_reply, parse_message
+from .purchases import track_incoming, track_reply
 from .realtime import broadcast_message
 
 
@@ -73,6 +74,7 @@ def _ingest_one(device, rules, reply_rules, item):
         return {"status": "duplicate", "message_id": existing.id if existing else None}
 
     broadcast_message(msg)
+    track_incoming(msg)  # update the live Purchases panel (best-effort)
     result = {
         "status": "stored",
         "message_id": msg.id,
@@ -177,6 +179,8 @@ def record_sent_reply(request):
         category="other",
     )
     broadcast_message(msg)
+    if status_txt == "sent":
+        track_reply(device, to, text, msg.received_at)  # mark the purchase as replied
     return Response({"status": "logged", "message_id": msg.id})
 
 
