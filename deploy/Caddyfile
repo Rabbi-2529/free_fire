@@ -1,0 +1,14 @@
+# Automatic HTTPS for the Free Fire Redeem dashboard + device API.
+# Caddy fetches and renews a Let's Encrypt certificate for $DOMAIN on its own,
+# serves the collected static files, and reverse-proxies everything else to
+# Daphne — WebSocket upgrades (the live feed) are handled transparently.
+{$DOMAIN} {
+	encode gzip
+
+	handle_path /static/* {
+		root * /static
+		file_server
+	}
+
+	reverse_proxy web:8001
+}

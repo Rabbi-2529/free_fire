@@ -1,99 +1,101 @@
-# Production deploy (Phase 10)
+# Deploying Free Fire Redeem (production, with HTTPS)
 
-The phone needs a **public HTTPS** endpoint, and the live dashboard needs **ASGI**.
+The app is an ASGI (Channels) project, so it runs under **Daphne**, not plain
+WSGI — that's what makes the live Purchases feed and auto-confirm update in
+real time. This guide uses Docker: **Postgres + Redis + Daphne + Caddy**, with
+Caddy fetching a free HTTPS certificate automatically.
 
-## Option A — Docker Compose (turnkey)
+HTTPS is **required**: the phone authenticates with an API key in a request
+header, which must never travel over plain HTTP.
 
-Everything (Postgres + Redis + Daphne + Nginx) in one stack. Files live in `deploy/`.
+---
 
-```bash
-cp deploy/.env.production.example .env.production   # then edit SECRET_KEY, ALLOWED_HOSTS, DB_PASSWORD
-cd deploy
-docker compose up -d --build
-docker compose exec web python manage.py createsuperuser   # your dashboard login
-```
+## What you need
 
-The stack serves **plain HTTP on :80** — put a TLS terminator in front
-(certbot on a host Nginx, Caddy, or Cloudflare). HTTPS is required: the device
-API key travels in a header.
+1. **A Linux server** (VPS) with a public IP — any 1 GB+ box (DigitalOcean,
+   Hetzner, Linode, a VPS from your host, etc.). Ubuntu 22.04+ is fine.
+2. **Docker + Docker Compose** installed on it.
+3. **A domain name** (e.g. `redeem.example.com`) with an **A record pointing at
+   the server's IP**. Ports **80** and **443** open in the firewall.
 
-- `migrate`, `seed_rules`, `collectstatic` run automatically on container start.
-- Scale/real-time works out of the box (Redis channel layer).
-- Logs: `docker compose logs -f web`
+If you don't have a domain yet, you can still run the plain-HTTP stack
+(`docker-compose.yml`) for testing on the LAN, but do **not** pair real phones
+to it — the API key would be unencrypted.
 
-## Option B — VPS (systemd + Nginx)
+---
 
-## 1. Server prep
-
-```bash
-sudo apt install python3-venv nginx
-python3 -m venv venv && source venv/bin/activate
-pip install -r requirements.txt
-pip install psycopg2-binary channels-redis daphne   # production extras
-```
-
-`.env`:
-```
-SECRET_KEY=<long-random>
-DEBUG=False
-ALLOWED_HOSTS=your-domain.com
-DATABASE_URL=postgres://user:pass@127.0.0.1:5432/freefire
-CHANNEL_BACKEND=redis
-REDIS_URL=redis://127.0.0.1:6379/0
-```
+## Steps
 
 ```bash
-python manage.py migrate
-python manage.py seed_rules
-python manage.py collectstatic --noinput
-python manage.py createsuperuser
+# 1. Get the code onto the server
+git clone https://github.com/Rabbi-2529/free_fire.git
+cd free_fire/deploy
+
+# 2. Create the production env file and edit it
+cp ../.env.production.example ../.env.production
+nano ../.env.production
 ```
 
-## 2. Run under ASGI (Daphne) for WebSockets
+Set these in `.env.production`:
+
+| Key | Value |
+| --- | --- |
+| `SECRET_KEY` | a long random string (see below) |
+| `DEBUG` | `False` |
+| `DOMAIN` | your domain, e.g. `redeem.example.com` |
+| `ALLOWED_HOSTS` | same domain |
+| `DB_PASSWORD` | a strong database password |
+| `DATABASE_URL` | `postgres://freefire:<DB_PASSWORD>@db:5432/freefire` |
+| `CHANNEL_BACKEND` | `redis` |
+| `REDIS_URL` | `redis://redis:6379/0` |
+
+Generate a secret key:
 
 ```bash
-daphne -b 127.0.0.1 -p 8001 config.asgi:application
+python3 -c "import secrets; print(secrets.token_urlsafe(50))"
 ```
-Put it behind systemd so it restarts on boot — a ready-made unit is at
-`deploy/systemd/freefire-daphne.service` (copy to `/etc/systemd/system/`).
 
-## 3. Nginx + HTTPS
+```bash
+# 3. Launch (Caddy gets the HTTPS cert automatically)
+docker compose -f docker-compose.prod.yml up -d --build
 
-```nginx
-server {
-    server_name your-domain.com;
-    location /static/ { alias /path/to/freefire/staticfiles/; }
-    location / {
-        proxy_pass http://127.0.0.1:8001;
-        proxy_http_version 1.1;
-        proxy_set_header Upgrade $http_upgrade;       # WebSocket upgrade
-        proxy_set_header Connection "upgrade";
-        proxy_set_header Host $host;
-        proxy_set_header X-Forwarded-Proto $scheme;
-        proxy_set_header X-Real-IP $remote_addr;
-    }
-}
+# 4. Create your dashboard login
+docker compose -f docker-compose.prod.yml exec web python manage.py createsuperuser
 ```
-Then `sudo certbot --nginx -d your-domain.com` for TLS. HTTPS is required: the Android
-app signs requests but the API key still travels in a header, so never run it over plain HTTP.
 
-## 4. Android
+Open `https://your-domain.com/` → log in → you're live.
 
-- Set the app's **Server URL** to `https://your-domain.com`.
-- Build a **signed release APK** (Android Studio → Build → Generate Signed Bundle/APK)
-  and sideload it onto each forwarding phone. Do **not** publish to Google Play
-  (SMS-permission policy).
+---
 
-## 5. Scaling to many phones
+## After it's up
 
-- Each phone = one `Device` row, paired separately.
-- Redis channel layer lets multiple dashboard tabs / processes share the live feed.
-- The ingest endpoint is stateless and batches up to 200 messages per request.
+- **Pair a phone:** dashboard → Devices → New device → open the **Free Fire
+  Redeem** Android app and scan/enter the code. The app will post SMS to
+  `https://your-domain.com/api/sms/`.
+- **Turn on auto-reply** per device (Devices → toggle) so carrier confirmations
+  (`FF100` → `4003`) are answered automatically.
+- **Verify real-time:** the Purchases page header should show a green **live**
+  dot (not "reconnecting") — that confirms WebSockets work end to end.
 
-## Checklist
+## Operations
 
-- [ ] `DEBUG=False`, real `SECRET_KEY`, `ALLOWED_HOSTS` set
-- [ ] PostgreSQL + Redis running
-- [ ] Daphne under systemd, Nginx proxying WebSockets, TLS via certbot
-- [ ] `collectstatic` run
-- [ ] Each phone: battery optimization disabled, autostart enabled, release APK installed
+```bash
+# Logs
+docker compose -f docker-compose.prod.yml logs -f web
+
+# Update to a new version
+git pull && docker compose -f docker-compose.prod.yml up -d --build
+
+# Back up the database
+docker compose -f docker-compose.prod.yml exec db pg_dump -U freefire freefire > backup_$(date +%F).sql
+```
+
+> **Note on backups:** there is no automated DB backup yet. Schedule the
+> `pg_dump` above (e.g. a daily cron) so you don't lose order history.
+
+---
+
+## Plain-HTTP variant (testing only)
+
+`docker-compose.yml` runs the same stack behind Nginx on port 80 with no TLS —
+useful for a quick local/LAN test. Don't pair production phones to it.

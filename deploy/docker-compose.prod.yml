@@ -1,0 +1,67 @@
+# Production stack WITH automatic HTTPS (recommended).
+# Postgres + Redis + Daphne (ASGI) + Caddy (auto Let's Encrypt TLS).
+#
+# Prereqs: a domain's A record pointing at this server, ports 80 and 443 open.
+# Run from the deploy/ directory:
+#   cp ../.env.production.example ../.env.production   # then edit (set DOMAIN, ALLOWED_HOSTS, SECRET_KEY, DB_PASSWORD)
+#   docker compose -f docker-compose.prod.yml up -d --build
+#   docker compose -f docker-compose.prod.yml exec web python manage.py createsuperuser
+#
+# Caddy obtains and renews the certificate automatically — no certbot step.
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: freefire
+      POSTGRES_USER: freefire
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-changeme}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U freefire"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+
+  web:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    restart: unless-stopped
+    env_file: ../.env.production
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_started
+    volumes:
+      - static:/app/staticfiles
+    expose:
+      - "8001"
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    env_file: ../.env.production   # provides DOMAIN for the Caddyfile
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - static:/static:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - web
+
+volumes:
+  pgdata: {}
+  static: {}
+  caddy_data: {}
+  caddy_config: {}
